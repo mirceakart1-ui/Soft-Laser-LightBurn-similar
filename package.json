@@ -50,6 +50,10 @@
     },
     "directories": {
       "output": "dist"
-    }
+    },
+    "electronLanguages": [
+      "ro",
+      "en-US"
+    ]
   }
 }
