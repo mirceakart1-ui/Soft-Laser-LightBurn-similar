@@ -69,13 +69,30 @@ public:
   IFACEMETHODIMP Initialize(IStream *s, DWORD) { logf("Initialize"); if (stream) return HRESULT_FROM_WIN32(ERROR_ALREADY_INITIALIZED); stream = s; stream->AddRef(); return S_OK; }
   IFACEMETHODIMP GetThumbnail(UINT cx, HBITMAP *phbmp, WTS_ALPHATYPE *pdwAlpha) {
     if (!stream || !phbmp) return E_UNEXPECTED;
-    // miniatura e la începutul fișierului: citim cel mult 3 MB
-    std::string buf; buf.resize(3 * 1024 * 1024); ULONG got = 0, total = 0;
+    // format nou: fișierul .bcs e o imagine PNG cu proiectul într-un bloc „bcPr”; păstrăm doar imaginea
+    { LARGE_INTEGER z = {}; stream->Seek(z, STREAM_SEEK_SET, nullptr); }
+    BYTE sig[8]; ULONG got = 0;
+    if (SUCCEEDED(stream->Read(sig, 8, &got)) && got == 8 && sig[0] == 0x89 && sig[1] == 'P' && sig[2] == 'N' && sig[3] == 'G') {
+      std::string png((const char *)sig, 8);
+      for (int guard = 0; guard < 100000; guard++) {
+        BYTE hd[8]; if (FAILED(stream->Read(hd, 8, &got)) || got != 8) break;
+        DWORD len = (hd[0] << 24) | (hd[1] << 16) | (hd[2] << 8) | hd[3];
+        if (hd[4] == 'b' && hd[5] == 'c' && hd[6] == 'P' && hd[7] == 'r') { LARGE_INTEGER mv; mv.QuadPart = (LONGLONG)len + 4; stream->Seek(mv, STREAM_SEEK_CUR, nullptr); continue; }
+        if (len > 64u * 1024 * 1024) break;
+        size_t at = png.size(); png.append((const char *)hd, 8); png.resize(at + 8 + len + 4);
+        ULONG want = len + 4, tot = 0; while (tot < want) { if (FAILED(stream->Read(&png[at + 8 + tot], want - tot, &got)) || !got) break; tot += got; }
+        if (tot < want) break;
+        if (hd[4] == 'I' && hd[5] == 'E' && hd[6] == 'N' && hd[7] == 'D') break;
+      }
+      HRESULT h2 = decodePng((const BYTE *)png.data(), (DWORD)png.size(), cx, phbmp); if (SUCCEEDED(h2) && pdwAlpha) *pdwAlpha = WTSAT_ARGB;
+      logf("GetThumbnail PNG cx=%u imagine=%u octeti hr=0x%08X", cx, (unsigned)png.size(), (unsigned)h2); return h2;
+    }
+    { LARGE_INTEGER z = {}; stream->Seek(z, STREAM_SEEK_SET, nullptr); }
+    // format vechi (JSON): miniatura e la începutul fișierului; citim cel mult 3 MB
+    std::string buf; buf.resize(3 * 1024 * 1024); ULONG total = 0;
     while (total < buf.size()) { HRESULT r = stream->Read(&buf[total], (ULONG)(buf.size() - total), &got); if (FAILED(r) || !got) break; total += got; }
     buf.resize(total);
-    logf("GetThumbnail cx=%u citit=%u octeti", cx, (unsigned)total);
-    // format nou posibil: fișierul e chiar o imagine PNG (cu proiectul în ea)
-    if (total > 8 && (BYTE)buf[0] == 0x89 && buf[1] == 'P' && buf[2] == 'N' && buf[3] == 'G') { HRESULT h2 = decodePng((const BYTE *)buf.data(), total, cx, phbmp); if (SUCCEEDED(h2) && pdwAlpha) *pdwAlpha = WTSAT_ARGB; logf("PNG direct hr=0x%08X", (unsigned)h2); return h2; }
+    logf("GetThumbnail JSON cx=%u citit=%u octeti", cx, (unsigned)total);
     const char *key = "\"thumb\":\"data:image/png;base64,"; size_t a = buf.find(key); if (a == std::string::npos) { logf("fisierul nu are miniatura (salvat cu o versiune veche?)"); return E_FAIL; }
     a += strlen(key); size_t b = buf.find('"', a); if (b == std::string::npos) { logf("miniatura nu se termina in primii 3 MB"); return E_FAIL; }
     DWORD n = 0; if (!CryptStringToBinaryA(buf.data() + a, (DWORD)(b - a), CRYPT_STRING_BASE64, nullptr, &n, nullptr, nullptr) || !n) return E_FAIL;

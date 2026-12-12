@@ -117,7 +117,7 @@
     toggleSnap: () => { S.snap = !S.snap; $('snapChk').checked = S.snap; LC.save('snap', S.snap); },
     shortcuts: shortcutsDialog, about: () => modal(`<div style="text-align:center"><img src="logo.png" style="width:150px;background:#fff;border-radius:18px;padding:10px"></div><h2 style="text-align:center">BurnCraft Studio ${ui.VERSION}</h2><p>Program de proiectare și control pentru lasere cu GRBL (iKier K1 Pro, Sculpfun iCube și altele).</p><p class="muted">Realizat pentru Palatul Copiilor Timișoara.</p><div class="actions"><button data-close>OK</button></div>`),
   };
-  ui.VERSION = '3.6.1';
+  ui.VERSION = '3.6.2';
   ui.MENUS = MENUS; ui.CMD = CMD; ui.run = c => run(c); ui.closeMenu = () => closeMenu();
   async function pasteSmart() {
     try {
@@ -741,18 +741,43 @@
     return c.toDataURL('image/png');
   }
   LC.makeThumb = makeThumb;
+  // Format .bcs: o imagine PNG (miniatura cu desenul și logo-ul, pe care Windows o arată ca iconiță)
+  // care conține proiectul întreg într-un bloc privat „bcPr”. Proiectele vechi (JSON) se deschid în continuare.
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = (u8, c = 0xFFFFFFFF) => { for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return c; };
+  async function buildBcs(json) {
+    const dataUrl = (() => { try { return makeThumb(); } catch (e) { return null; } })();
+    const body = new TextEncoder().encode(json);
+    if (!dataUrl) return new Blob([body]);
+    const png = Uint8Array.from(atob(dataUrl.split(',')[1]), ch => ch.charCodeAt(0));
+    const type = new TextEncoder().encode('bcPr'), len = body.length;
+    const head = new Uint8Array(8); new DataView(head.buffer).setUint32(0, len); head.set(type, 4);
+    const crc = ((crc32(body, crc32(type)) ^ 0xFFFFFFFF) >>> 0); const tail = new Uint8Array(4); new DataView(tail.buffer).setUint32(0, crc);
+    const iend = png.length - 12;   // blocul IEND e mereu ultimul (12 octeți)
+    return new Blob([png.subarray(0, iend), head, body, tail, png.subarray(iend)], { type: 'image/png' });
+  }
+  async function readBcsText(file) {
+    const ab = new Uint8Array(await file.arrayBuffer());
+    if (ab.length > 8 && ab[0] === 0x89 && ab[1] === 0x50 && ab[2] === 0x4E && ab[3] === 0x47) {
+      const dv = new DataView(ab.buffer, ab.byteOffset); let p = 8;
+      while (p + 8 <= ab.length) { const len = dv.getUint32(p), t = String.fromCharCode(ab[p + 4], ab[p + 5], ab[p + 6], ab[p + 7]);
+        if (t === 'bcPr') return new TextDecoder().decode(ab.subarray(p + 8, p + 8 + len)); if (t === 'IEND') break; p += 12 + len; }
+      throw new Error('imaginea nu conține un proiect BurnCraft Studio');
+    }
+    return new TextDecoder().decode(ab);
+  }
+  ui.buildBcs = buildBcs; ui.readBcsText = readBcsText;
   async function saveProject(as) {
     const used = new Set(S.objects.filter(o => o.type === 'image').map(o => o.imgId)); const imgs = {}; used.forEach(id => imgs[id] = S.imgSrc.get(id));
-    let thumb = ''; try { thumb = makeThumb(); } catch (e) { }
-    const data = JSON.stringify({ thumb, app: 'BurnCraft', v: 2, machineKey: S.machine.key, layers: S.layers, layerOrder: S.layerOrder, objects: S.objects.map(LC.strip), images: imgs, nextGroup: S.nextGroup });
+    const data = await buildBcs(JSON.stringify({ app: 'BurnCraft', v: 2, machineKey: S.machine.key, layers: S.layers, layerOrder: S.layerOrder, objects: S.objects.map(LC.strip), images: imgs, nextGroup: S.nextGroup }));
     if (S.fileHandle && !as) { try { const w = await S.fileHandle.createWritable(); await w.write(data); await w.close(); S.dirty = false; LC.toast('Salvat: ' + S.fileName); LC.refresh(); return; } catch (e) {} }
-    const h = await writeFile(S.fileName + '.bcs', data, 'application/json', 'Proiect BurnCraft Studio', 'bcs');
+    const h = await writeFile(S.fileName + '.bcs', data, 'image/png', 'Proiect BurnCraft Studio', 'bcs');
     if (h && h.name) { S.fileHandle = h; S.fileName = h.name.replace(/\.(bcs|lcp)$/i, ''); }
     if (h) { S.dirty = false; S.named = true; LC.toast('Proiect salvat'); LC.refresh(); }
   }
   async function openProject(file) {
     try {
-      const d = JSON.parse(await Importers.fileToText(file)); if (d.app !== 'BurnCraft Studio' && d.app !== 'BurnCraft') throw new Error('nu este un proiect BurnCraft Studio');
+      const d = JSON.parse(await readBcsText(file)); if (d.app !== 'BurnCraft Studio' && d.app !== 'BurnCraft' && d.app !== 'LaserCerc') throw new Error('nu este un proiect BurnCraft Studio');
       LC.pushUndo();
       for (const [id, src] of Object.entries(d.images || {})) { S.imgSrc.set(id, src); S.images.set(id, await Importers.loadImage(src)); }
       if (d.v === 1) { // conversie din versiunea 1

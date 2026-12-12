@@ -17,7 +17,7 @@ Funcționează cu lasere cu firmware **GRBL** conectate prin USB (testat pentru 
 
 ## Instalare (pentru copii)
 
-1. Descarcă instalatorul: **[BurnCraft-Studio-Instalare-3.6.1.exe](https://github.com/mirceakart1-ui/Soft-Laser-LightBurn-similar/raw/main/instalare/BurnCraft-Studio-Instalare-3.6.1.exe)**
+1. Descarcă instalatorul: **[BurnCraft-Studio-Instalare-3.6.2.exe](https://github.com/mirceakart1-ui/Soft-Laser-LightBurn-similar/raw/main/instalare/BurnCraft-Studio-Instalare-3.6.2.exe)**
 2. Dă dublu clic pe el – se instalează singur, cu iconiță pe Desktop.
 3. Ghidul pas cu pas: [`docs/Cum instalezi BurnCraft Studio.pdf`](docs/Cum%20instalezi%20BurnCraft%20Studio.pdf)
 

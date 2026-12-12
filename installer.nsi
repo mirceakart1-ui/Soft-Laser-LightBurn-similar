@@ -22,6 +22,7 @@ SetCompressor /SOLID lzma
 
 Name "${APP} ${VER}"
 Caption "Instalare ${APP} ${VER}"
+UninstallCaption "Dezinstalare ${APP}"
 OutFile "${OUTDIR}/BurnCraft-Studio-Instalare-${VER}.exe"
 Icon "${ICO}/burncraft.ico"
 UninstallIcon "${ICO}/burncraft.ico"
@@ -30,7 +31,7 @@ InstallDir "$LOCALAPPDATA\Programs\${APP}"
 ShowInstDetails nevershow
 ShowUninstDetails nevershow
 AutoCloseWindow true
-BrandingText "${APP} – Palatul Copiilor Timișoara"
+BrandingText "${APP} ${VER}  ·  Palatul Copiilor Timișoara"
 VIProductVersion "${VER}.0"
 VIAddVersionKey "ProductName" "${APP}"
 VIAddVersionKey "FileDescription" "Instalare ${APP}"
@@ -39,10 +40,65 @@ VIAddVersionKey "ProductVersion" "${VER}"
 VIAddVersionKey "CompanyName" "Mircea Olar"
 VIAddVersionKey "LegalCopyright" "Mircea Olar"
 
-Page instfiles
-UninstPage instfiles
+
+; ---------- aspectul instalatorului: întunecat, în stilul programului ----------
+!include "WinMessages.nsh"
+LoadLanguageFile "${NSISDIR}\Contrib\Language files\Romanian.nlf"
+XPStyle on
+SubCaption 3 " "
+SubCaption 4 " "
+AddBrandingImage top 64u
+Function SetDark
+  ; fereastra principală și zona din interior
+  SetCtlColors $HWNDPARENT 0xE8E8E8 0x2B2B2B
+  GetDlgItem $0 $HWNDPARENT 1028
+  SetCtlColors $0 0x8A8A8A 0x2B2B2B
+  GetDlgItem $0 $HWNDPARENT 1256
+  SetCtlColors $0 0x8A8A8A 0x2B2B2B
+  ; butoanele nu sunt necesare (se instalează singur)
+  GetDlgItem $0 $HWNDPARENT 1
+  ShowWindow $0 ${SW_HIDE}
+  GetDlgItem $0 $HWNDPARENT 2
+  ShowWindow $0 ${SW_HIDE}
+  GetDlgItem $0 $HWNDPARENT 3
+  ShowWindow $0 ${SW_HIDE}
+  GetDlgItem $0 $HWNDPARENT 1035
+  ShowWindow $0 ${SW_HIDE}
+  GetDlgItem $0 $HWNDPARENT 1045
+  ShowWindow $0 ${SW_HIDE}
+FunctionEnd
+Function .onGUIInit
+  SetBrandingImage /RESIZETOFIT "$PLUGINSDIR\banner.bmp"
+  Call SetDark
+FunctionEnd
+Function InstShow
+  Call SetDark
+  FindWindow $1 "#32770" "" $HWNDPARENT
+  SetCtlColors $1 0xE8E8E8 0x2B2B2B
+  GetDlgItem $0 $1 1006
+  SetCtlColors $0 0xF0F0F0 0x2B2B2B
+  GetDlgItem $0 $1 1016
+  ShowWindow $0 ${SW_HIDE}
+  GetDlgItem $0 $1 1027
+  ShowWindow $0 ${SW_HIDE}
+  ; bara de progres portocalie pe fundal închis
+  GetDlgItem $0 $1 1004
+  System::Call 'uxtheme::SetWindowTheme(p $0, w " ", w " ")'
+  SendMessage $0 0x0409 0 0x00248AF0
+  SendMessage $0 0x2001 0 0x003C3C3C
+FunctionEnd
+Function .onInit
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\banner.bmp" "${ICO}/installer-banner.bmp"
+FunctionEnd
+
+Page instfiles "" InstShow
+UninstPage instfiles un.InstShow
 
 Section "${APP}"
+  SetDetailsPrint textonly
+  DetailPrint "Se pregătește instalarea…"
+  SetDetailsPrint none
   ; închide programul dacă rulează (și varianta veche LaserCerc), fără fereastră de consolă
   System::Call 'kernel32::WinExec(t "taskkill /F /IM $\"${EXE}$\" /IM LaserCerc.exe", i 0) i .r0'
   Sleep 1200
@@ -58,6 +114,9 @@ Section "${APP}"
   DeleteRegValue HKCU "Software\Classes\.gcode\OpenWithProgids" "LaserCerc.Proiect"
   DeleteRegValue HKCU "Software\Classes\.nc\OpenWithProgids" "LaserCerc.Proiect"
 
+  SetDetailsPrint textonly
+  DetailPrint "Se copiază programul pe calculator…"
+  SetDetailsPrint none
   SetOutPath "$INSTDIR"
   RMDir /r "$INSTDIR\resources"
   File /r "${SRC}\*"
@@ -68,6 +127,9 @@ Section "${APP}"
   SetOverwrite on
   WriteUninstaller "$INSTDIR\Dezinstalare.exe"
 
+  SetDetailsPrint textonly
+  DetailPrint "Se creează iconița de pe Desktop și asocierile fișierelor…"
+  SetDetailsPrint none
   CreateShortcut "$DESKTOP\${APP}.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\burncraft.ico" 0
   CreateDirectory "$SMPROGRAMS\${APP}"
   CreateShortcut "$SMPROGRAMS\${APP}\${APP}.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\burncraft.ico" 0
@@ -82,10 +144,19 @@ Section "${APP}"
   WriteRegStr HKCU "Software\Classes\CLSID\${THUMB}" "" "BurnCraft Studio – miniatură proiect"
   WriteRegStr HKCU "Software\Classes\CLSID\${THUMB}\InprocServer32" "" "$INSTDIR\BurnCraftThumb.dll"
   WriteRegStr HKCU "Software\Classes\CLSID\${THUMB}\InprocServer32" "ThreadingModel" "Apartment"
-  WriteRegStr HKCU "Software\Classes\.bcs\ShellEx\${TPKEY}" "" "${THUMB}"
+  ; fișierele .bcs sunt imagini PNG: folosim cititorul de miniaturi PNG al Windows (dacă există), altfel pe al nostru
+  ReadRegStr $2 HKCR ".png\ShellEx\${TPKEY}" ""
+  StrCmp $2 "" 0 +2
+  ReadRegStr $2 HKCR "SystemFileAssociations\.png\ShellEx\${TPKEY}" ""
+  StrCmp $2 "" 0 +2
+  StrCpy $2 "${THUMB}"
+  WriteRegStr HKCU "Software\Classes\.bcs\ShellEx\${TPKEY}" "" "$2"
   WriteRegStr HKCU "Software\Classes\.lcp\ShellEx\${TPKEY}" "" "${THUMB}"
-  WriteRegStr HKCU "Software\Classes\${PROGID}\ShellEx\${TPKEY}" "" "${THUMB}"
+  WriteRegStr HKCU "Software\Classes\${PROGID}\ShellEx\${TPKEY}" "" "$2"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.bcs\ShellEx\${TPKEY}" "" "$2"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.lcp\ShellEx\${TPKEY}" "" "${THUMB}"
   WriteRegStr HKCU "Software\Classes\${PROGID}" "TypeOverlay" ""
+  WriteRegDWORD HKCU "Software\Classes\${PROGID}" "Treatment" 0
   WriteRegStr HKCU "Software\Classes\${PROGID}" "" "Proiect ${APP}"
   WriteRegStr HKCU "Software\Classes\${PROGID}\DefaultIcon" "" "$INSTDIR\burncraft-fisier.ico"
   WriteRegStr HKCU "Software\Classes\${PROGID}\shell\open\command" "" '"$INSTDIR\${EXE}" "%1"'
@@ -113,10 +184,41 @@ Section "${APP}"
   WriteRegDWORD HKCU "${UNKEY}" "NoRepair" 1
 
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
+  System::Call 'kernel32::WinExec(t "ie4uinit.exe -show", i 0) i .r0'
+  SetDetailsPrint textonly
+  DetailPrint "Gata! Se pornește BurnCraft Studio…"
+  Sleep 900
   Exec '"$INSTDIR\${EXE}"'
 SectionEnd
 
+Function un.onInit
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\banner.bmp" "${ICO}/installer-banner.bmp"
+FunctionEnd
+Function un.onGUIInit
+  SetBrandingImage /RESIZETOFIT "$PLUGINSDIR\banner.bmp"
+  SetCtlColors $HWNDPARENT 0xE8E8E8 0x2B2B2B
+FunctionEnd
+Function un.InstShow
+  SetCtlColors $HWNDPARENT 0xE8E8E8 0x2B2B2B
+  FindWindow $1 "#32770" "" $HWNDPARENT
+  SetCtlColors $1 0xE8E8E8 0x2B2B2B
+  GetDlgItem $0 $1 1006
+  SetCtlColors $0 0xF0F0F0 0x2B2B2B
+  GetDlgItem $0 $1 1016
+  ShowWindow $0 ${SW_HIDE}
+  GetDlgItem $0 $1 1027
+  ShowWindow $0 ${SW_HIDE}
+  GetDlgItem $0 $1 1004
+  System::Call 'uxtheme::SetWindowTheme(p $0, w " ", w " ")'
+  SendMessage $0 0x0409 0 0x00248AF0
+  SendMessage $0 0x2001 0 0x003C3C3C
+FunctionEnd
+
 Section "Uninstall"
+  SetDetailsPrint textonly
+  DetailPrint "Se dezinstalează BurnCraft Studio…"
+  SetDetailsPrint none
   System::Call 'kernel32::WinExec(t "taskkill /F /IM $\"${EXE}$\"", i 0) i .r0'
   Sleep 1200
   Delete "$DESKTOP\${APP}.lnk"
@@ -124,6 +226,8 @@ Section "Uninstall"
   DeleteRegKey HKCU "Software\Classes\${PROGID}"
   DeleteRegKey HKCU "Software\Classes\Applications\${EXE}"
   DeleteRegKey HKCU "Software\Classes\CLSID\${THUMB}"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.bcs"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.lcp\ShellEx\${TPKEY}"
   DeleteRegKey HKCU "Software\Classes\.bcs"
   ReadRegStr $0 HKCU "Software\Classes\.lcp" ""
   StrCmp $0 "${PROGID}" 0 +2
