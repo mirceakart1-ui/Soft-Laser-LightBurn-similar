@@ -117,7 +117,7 @@
     toggleSnap: () => { S.snap = !S.snap; $('snapChk').checked = S.snap; LC.save('snap', S.snap); },
     shortcuts: shortcutsDialog, about: () => modal(`<div style="text-align:center"><img src="logo.png" style="width:150px;background:#fff;border-radius:18px;padding:10px"></div><h2 style="text-align:center">BurnCraft Studio ${ui.VERSION}</h2><p>Program de proiectare și control pentru lasere cu GRBL (iKier K1 Pro, Sculpfun iCube și altele).</p><p class="muted">Realizat pentru Palatul Copiilor Timișoara.</p><div class="actions"><button data-close>OK</button></div>`),
   };
-  ui.VERSION = '3.6';
+  ui.VERSION = '3.6.1';
   ui.MENUS = MENUS; ui.CMD = CMD; ui.run = c => run(c); ui.closeMenu = () => closeMenu();
   async function pasteSmart() {
     try {
@@ -711,25 +711,33 @@
   // miniatura proiectului (desenul + logo-ul în colț) – Windows o arată ca iconiță a fișierului .bcs
   const logoImg = new Image(); logoImg.src = window.BC_LOGO || 'logo.png';
   function makeThumb() {
+    // arată ca zona de lucru din program: fundal gri, masa albă cu grilă, formele în culorile straturilor
     const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d');
-    x.fillStyle = '#ffffff'; x.fillRect(0, 0, N, N);
-    const objs = S.objects.filter(o => { const L = S.layers[o.layer]; return !L || L.show !== false; });
-    if (objs.length) {
-      let b = [1e9, 1e9, -1e9, -1e9]; objs.forEach(o => { const q = LC.bbox(o); b = [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[2]), Math.max(b[3], q[3])]; });
-      const pad = 18, k = (N - 2 * pad) / Math.max(b[2] - b[0], b[3] - b[1], 1e-3), ox = N / 2 - (b[0] + b[2]) / 2 * k, oy = N / 2 + (b[1] + b[3]) / 2 * k;
-      for (const o of objs) {
-        const L = S.layers[o.layer] || { color: '#000' };
-        if (o.type === 'image') { const pv = LC.imagePreview(o); if (!pv) continue; x.save(); x.translate(ox + o.cx * k, oy - o.cy * k); x.rotate(-(o.rot || 0) * Math.PI / 180); x.scale(o.flipX ? -1 : 1, o.flipY ? -1 : 1); x.drawImage(pv, -o.w * k / 2, -o.h * k / 2, o.w * k, o.h * k); x.restore(); continue; }
-        x.beginPath(); for (const p of o.paths || []) { p.pts.forEach((q, i) => i ? x.lineTo(ox + q[0] * k, oy - q[1] * k) : x.moveTo(ox + q[0] * k, oy - q[1] * k)); if (p.closed) x.closePath(); }
-        if (L.mode === 'fill' || L.mode === 'offset') { x.fillStyle = L.color; x.globalAlpha = 0.85; x.fill('evenodd'); x.globalAlpha = 1; }
-        x.strokeStyle = L.color; x.lineWidth = 1.8; x.lineJoin = 'round'; x.stroke();
-      }
+    const m = S.machine, objs = S.objects.filter(o => { const L = S.layers[o.layer]; return !L || L.show !== false; });
+    let b = [0, 0, m.w, m.h];
+    if (objs.length) { b = [1e9, 1e9, -1e9, -1e9]; objs.forEach(o => { const q = LC.bbox(o); b = [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[2]), Math.max(b[3], q[3])]; });
+      const mg = Math.max(b[2] - b[0], b[3] - b[1]) * 0.12 + 2; b = [b[0] - mg, b[1] - mg, b[2] + mg, b[3] + mg]; }
+    const k = (N - 8) / Math.max(b[2] - b[0], b[3] - b[1], 1e-3), ox = N / 2 - (b[0] + b[2]) / 2 * k, oy = N / 2 + (b[1] + b[3]) / 2 * k;
+    const X = v => ox + v * k, Y = v => oy - v * k;
+    x.fillStyle = '#f3f3f3'; x.fillRect(0, 0, N, N);
+    x.fillStyle = '#ffffff'; x.fillRect(X(0), Y(m.h), m.w * k, m.h * k);
+    const steps = [1, 2, 5, 10, 20, 50, 100], step = steps.find(s => s * k >= 7) || 100;
+    x.save(); x.beginPath(); x.rect(X(0), Y(m.h), m.w * k, m.h * k); x.clip(); x.strokeStyle = '#e3e3e3'; x.lineWidth = 1; x.beginPath();
+    for (let v = 0; v <= m.w + 1e-6; v += step) { const p = Math.round(X(v)) + .5; x.moveTo(p, 0); x.lineTo(p, N); }
+    for (let v = 0; v <= m.h + 1e-6; v += step) { const p = Math.round(Y(v)) + .5; x.moveTo(0, p); x.lineTo(N, p); }
+    x.stroke(); x.restore(); x.strokeStyle = '#8c8c8c'; x.lineWidth = 1; x.strokeRect(Math.round(X(0)) + .5, Math.round(Y(m.h)) + .5, Math.round(m.w * k), Math.round(m.h * k));
+    for (const o of objs) {
+      const L = S.layers[o.layer] || { color: '#000' };
+      if (o.type === 'image') { const pv = LC.imagePreview(o); if (!pv) continue; x.save(); x.translate(X(o.cx), Y(o.cy)); x.rotate(-(o.rot || 0) * Math.PI / 180); x.scale(o.flipX ? -1 : 1, o.flipY ? -1 : 1); x.drawImage(pv, -o.w * k / 2, -o.h * k / 2, o.w * k, o.h * k); x.restore(); continue; }
+      x.beginPath(); for (const p of o.paths || []) { p.pts.forEach((q, i) => i ? x.lineTo(X(q[0]), Y(q[1])) : x.moveTo(X(q[0]), Y(q[1]))); if (p.closed) x.closePath(); }
+      if (L.mode !== 'line' && (S.showFill || L.mode === 'fill')) { x.fillStyle = L.color + '55'; x.fill('evenodd'); }
+      x.strokeStyle = L.color; x.lineWidth = 1.4; x.lineJoin = 'round'; x.stroke();
     }
     // logo-ul în colțul din dreapta jos
-    if (logoImg.complete && logoImg.naturalWidth) { const s = 74, m = 6, X = N - s - m, Y = N - s - m;
-      x.save(); x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 6; x.fillStyle = '#fff'; x.beginPath(); x.roundRect ? x.roundRect(X, Y, s, s, 12) : x.rect(X, Y, s, s); x.fill(); x.restore();
-      x.strokeStyle = '#d0d5db'; x.lineWidth = 1; x.beginPath(); x.roundRect ? x.roundRect(X + .5, Y + .5, s - 1, s - 1, 12) : x.rect(X, Y, s, s); x.stroke();
-      x.drawImage(logoImg, X + 5, Y + 5, s - 10, s - 10); }
+    if (logoImg.complete && logoImg.naturalWidth) { const s = 70, mm = 6, X0 = N - s - mm, Y0 = N - s - mm;
+      x.save(); x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 6; x.fillStyle = '#fff'; x.beginPath(); x.roundRect ? x.roundRect(X0, Y0, s, s, 12) : x.rect(X0, Y0, s, s); x.fill(); x.restore();
+      x.strokeStyle = '#d0d5db'; x.lineWidth = 1; x.beginPath(); x.roundRect ? x.roundRect(X0 + .5, Y0 + .5, s - 1, s - 1, 12) : x.rect(X0, Y0, s, s); x.stroke();
+      x.drawImage(logoImg, X0 + 5, Y0 + 5, s - 10, s - 10); }
     return c.toDataURL('image/png');
   }
   LC.makeThumb = makeThumb;

@@ -9,10 +9,20 @@
 #include <wincrypt.h>
 #include <new>
 #include <string>
+#include <stdarg.h>
 
 // {6B3F1C2A-8E4D-4C59-9A61-2F7B0C5D8E31}
 static const CLSID CLSID_BurnCraftThumb = { 0x6b3f1c2a, 0x8e4d, 0x4c59, { 0x9a, 0x61, 0x2f, 0x7b, 0x0c, 0x5d, 0x8e, 0x31 } };
 static LONG g_refs = 0;
+// jurnal de diagnostic: %TEMP%\BurnCraftThumb.log (arată dacă Windows încarcă miniaturile și ce se întâmplă)
+static void logf(const char *fmt, ...) {
+  char path[MAX_PATH]; DWORD n = GetTempPathA(MAX_PATH, path); if (!n || n > MAX_PATH - 24) return; lstrcatA(path, "BurnCraftThumb.log");
+  HANDLE h = CreateFileA(path, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr); if (h == INVALID_HANDLE_VALUE) return;
+  if (GetFileSize(h, nullptr) > 200000) { CloseHandle(h); return; }
+  SYSTEMTIME t; GetLocalTime(&t); char buf[600]; int k = wsprintfA(buf, "%04d-%02d-%02d %02d:%02d:%02d  ", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
+  va_list a; va_start(a, fmt); k += wvsprintfA(buf + k, fmt, a); va_end(a); buf[k++] = '\r'; buf[k++] = '\n';
+  DWORD w; WriteFile(h, buf, k, &w, nullptr); CloseHandle(h);
+}
 // IThumbnailProvider (lipsește din bibliotecile mingw)
 static const IID IID_IThumbnailProvider_ = { 0xe357fccd, 0xa995, 0x4576, { 0xb0, 0x1f, 0x23, 0x46, 0x30, 0x15, 0x4e, 0x96 } };
 
@@ -56,20 +66,24 @@ public:
   }
   IFACEMETHODIMP_(ULONG) AddRef() { return InterlockedIncrement(&refs); }
   IFACEMETHODIMP_(ULONG) Release() { LONG r = InterlockedDecrement(&refs); if (!r) delete this; return r; }
-  IFACEMETHODIMP Initialize(IStream *s, DWORD) { if (stream) return HRESULT_FROM_WIN32(ERROR_ALREADY_INITIALIZED); stream = s; stream->AddRef(); return S_OK; }
+  IFACEMETHODIMP Initialize(IStream *s, DWORD) { logf("Initialize"); if (stream) return HRESULT_FROM_WIN32(ERROR_ALREADY_INITIALIZED); stream = s; stream->AddRef(); return S_OK; }
   IFACEMETHODIMP GetThumbnail(UINT cx, HBITMAP *phbmp, WTS_ALPHATYPE *pdwAlpha) {
     if (!stream || !phbmp) return E_UNEXPECTED;
     // miniatura e la începutul fișierului: citim cel mult 3 MB
     std::string buf; buf.resize(3 * 1024 * 1024); ULONG got = 0, total = 0;
     while (total < buf.size()) { HRESULT r = stream->Read(&buf[total], (ULONG)(buf.size() - total), &got); if (FAILED(r) || !got) break; total += got; }
     buf.resize(total);
-    const char *key = "\"thumb\":\"data:image/png;base64,"; size_t a = buf.find(key); if (a == std::string::npos) return E_FAIL;
-    a += strlen(key); size_t b = buf.find('"', a); if (b == std::string::npos) return E_FAIL;
+    logf("GetThumbnail cx=%u citit=%u octeti", cx, (unsigned)total);
+    // format nou posibil: fișierul e chiar o imagine PNG (cu proiectul în ea)
+    if (total > 8 && (BYTE)buf[0] == 0x89 && buf[1] == 'P' && buf[2] == 'N' && buf[3] == 'G') { HRESULT h2 = decodePng((const BYTE *)buf.data(), total, cx, phbmp); if (SUCCEEDED(h2) && pdwAlpha) *pdwAlpha = WTSAT_ARGB; logf("PNG direct hr=0x%08X", (unsigned)h2); return h2; }
+    const char *key = "\"thumb\":\"data:image/png;base64,"; size_t a = buf.find(key); if (a == std::string::npos) { logf("fisierul nu are miniatura (salvat cu o versiune veche?)"); return E_FAIL; }
+    a += strlen(key); size_t b = buf.find('"', a); if (b == std::string::npos) { logf("miniatura nu se termina in primii 3 MB"); return E_FAIL; }
     DWORD n = 0; if (!CryptStringToBinaryA(buf.data() + a, (DWORD)(b - a), CRYPT_STRING_BASE64, nullptr, &n, nullptr, nullptr) || !n) return E_FAIL;
     std::string png; png.resize(n);
     if (!CryptStringToBinaryA(buf.data() + a, (DWORD)(b - a), CRYPT_STRING_BASE64, (BYTE *)&png[0], &n, nullptr, nullptr)) return E_FAIL;
     HRESULT hr = decodePng((const BYTE *)png.data(), n, cx, phbmp);
     if (SUCCEEDED(hr) && pdwAlpha) *pdwAlpha = WTSAT_ARGB;
+    logf("miniatura %u octeti PNG, rezultat hr=0x%08X", (unsigned)n, (unsigned)hr);
     return hr;
   }
 };
@@ -92,7 +106,7 @@ public:
 };
 
 extern "C" HRESULT __stdcall DllGetClassObject(REFCLSID clsid, REFIID riid, void **ppv) {
-  if (clsid != CLSID_BurnCraftThumb) return CLASS_E_CLASSNOTAVAILABLE;
+  logf("DllGetClassObject"); if (clsid != CLSID_BurnCraftThumb) return CLASS_E_CLASSNOTAVAILABLE;
   Factory *f = new (std::nothrow) Factory(); if (!f) return E_OUTOFMEMORY;
   HRESULT hr = f->QueryInterface(riid, ppv); f->Release(); return hr;
 }
