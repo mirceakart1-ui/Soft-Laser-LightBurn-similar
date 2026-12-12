@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob: mediastream:;">
+<title>&lt;fără titlu&gt; - GRBL - LaserCerc</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="menubar">
+  <div class="menu" data-menu="file"><u>F</u>ișier</div>
+  <div class="menu" data-menu="edit"><u>E</u>ditare</div>
+  <div class="menu" data-menu="tools"><u>I</u>nstrumente</div>
+  <div class="menu" data-menu="arrange"><u>A</u>ranjare</div>
+  <div class="menu" data-menu="laser"><u>U</u>nelte laser</div>
+  <div class="menu" data-menu="view"><u>V</u>izualizare</div>
+  <div class="menu" data-menu="window"><u>F</u>ereastră</div>
+  <div class="menu" data-menu="lang"><u>L</u>imbă</div>
+  <div class="menu" data-menu="help">A<u>j</u>utor</div>
+  <span class="ver" id="verLabel"></span>
+  <div id="menuDrop" class="hidden"></div>
+</div>
+
+<div id="toolbar">
+  <span class="grip"></span>
+  <button data-cmd="new" data-ic="new" title="Proiect nou (Ctrl+N)"></button>
+  <button data-cmd="open" data-ic="open" title="Deschide (Ctrl+O)"></button>
+  <button data-cmd="save" data-ic="save" title="Salvează (Ctrl+S)"></button>
+  <button data-cmd="import" data-ic="export" title="Importă (Ctrl+I)"></button>
+  <button data-cmd="undo" data-ic="undo" title="Anulează (Ctrl+Z)"></button>
+  <button data-cmd="redo" data-ic="redo" title="Refă (Ctrl+Y)"></button>
+  <button data-cmd="cut" data-ic="cut" title="Decupează (Ctrl+X)"></button>
+  <button data-cmd="copy" data-ic="copy" title="Copiază (Ctrl+C)"></button>
+  <button data-cmd="paste" data-ic="paste" title="Lipește (Ctrl+V)"></button>
+  <button data-cmd="delete" data-ic="trash" title="Șterge (Del)"></button>
+  <button data-cmd="pageCenter" data-ic="pan" title="Mută în centrul zonei (P)"></button>
+  <button data-cmd="zoomFit" data-ic="zoomFit" title="Zoom pe zona de lucru (F)"></button>
+  <button data-cmd="zoomIn" data-ic="zoomIn" title="Zoom +"></button>
+  <button data-cmd="zoomOut" data-ic="zoomOut" title="Zoom −"></button>
+  <button data-cmd="zoomSel" data-ic="zoomSel" title="Zoom pe selecție"></button>
+  <button data-cmd="camTab" data-ic="camera" title="Cameră"></button>
+  <span class="grip"></span>
+  <button data-cmd="device" data-ic="device" title="Setări dispozitiv"></button>
+  <button data-cmd="optimize" data-ic="gear" title="Setări optimizare"></button>
+  <button data-cmd="grbl" data-ic="wrench" title="Setări GRBL ($$)"></button>
+  <span class="grip"></span>
+  <button data-cmd="group" data-ic="group" title="Grupează (Ctrl+G)"></button>
+  <button data-cmd="ungroup" data-ic="ungroup" title="Degrupează (Ctrl+U)"></button>
+  <span class="grip"></span>
+  <button data-cmd="mirrorH" data-ic="mirrorH" title="Oglindire orizontală (Ctrl+Shift+H)"></button>
+  <button data-cmd="mirrorV" data-ic="mirrorV" title="Oglindire verticală (Ctrl+Shift+V)"></button>
+  <button data-cmd="rotR" data-ic="rotR" title="Rotește 90° orar"></button>
+  <button data-cmd="rotL" data-ic="rotL" title="Rotește 90° antiorar"></button>
+  <span class="grip"></span>
+  <button data-cmd="alignC" data-ic="pageCenter" title="Aliniere centre"></button>
+  <button data-cmd="alignL" data-ic="alignL" title="Aliniere stânga"></button>
+  <button data-cmd="alignHC" data-ic="alignHC" title="Centrare orizontală"></button>
+  <button data-cmd="alignR" data-ic="alignR" title="Aliniere dreapta"></button>
+  <button data-cmd="alignT" data-ic="alignT" title="Aliniere sus"></button>
+  <button data-cmd="alignVC" data-ic="alignVC" title="Centrare verticală"></button>
+  <button data-cmd="alignB" data-ic="alignB" title="Aliniere jos"></button>
+  <button data-cmd="distH" data-ic="distH" title="Distribuie orizontal"></button>
+  <button data-cmd="distV" data-ic="distV" title="Distribuie vertical"></button>
+  <span class="grip"></span>
+  <button data-cmd="preview" data-ic="preview" title="Previzualizare (Alt+P)"></button>
+  <button data-cmd="matTest" data-ic="matTest" title="Test de material"></button>
+</div>
+
+<div id="numbar">
+  <span class="grip"></span>
+  <div class="nb-grid">
+    <label>XPoz</label><input type="number" id="nX" step="0.1"><span class="u lu">mm</span>
+    <label>YPoz</label><input type="number" id="nY" step="0.1"><span class="u lu">mm</span>
+  </div>
+  <button id="nLock" class="lockbtn on" data-ic="lock" title="Păstrează proporțiile"></button>
+  <div class="nb-grid">
+    <label>Lățime</label><input type="number" id="nW" step="0.1" min="0.01"><span class="u lu">mm</span>
+    <label>Înălțime</label><input type="number" id="nH" step="0.1" min="0.01"><span class="u lu">mm</span>
+  </div>
+  <div class="nb-grid2">
+    <input type="number" id="nPW" step="1" value="100"><span class="u">%</span>
+    <input type="number" id="nPH" step="1" value="100"><span class="u">%</span>
+  </div>
+  <div class="anchorbox"><div class="anchor" id="anchor" title="Punct de referință"></div></div>
+  <div class="nb-rot"><label>Rotire</label><input type="number" id="nR" step="1" value="0"><button class="unit" id="unitBtn" title="Comută unitățile: milimetri / inch">mm</button></div>
+  <div id="shapeBar" class="hidden"><div class="sb-title" id="shTitle">Dreptunghi</div>
+    <span id="shRectF"><label>Rază colțuri</label><input type="number" id="shR" step="0.5" min="0" value="0"></span>
+    <span id="shPolyF"><label>Laturi</label><input type="number" id="shN" step="1" min="3" max="100" value="6"><label><input type="checkbox" id="shStar"> Stea</label><label>Interior %</label><input type="number" id="shIn" step="5" min="5" max="95" value="45"></span>
+  </div>
+  <span class="grip"></span>
+  <div id="textBar" class="disabled">
+    <div class="tb-row"><label>Font</label><div class="fontpick"><input id="tbFont" autocomplete="off" spellcheck="false" title="Scrie pentru a căuta un font"><button id="tbFontBtn" tabindex="-1">⌄</button><div id="fontDrop" class="hidden"></div></div><label>Înălțime</label><input type="number" id="tbSize" step="0.5" min="0.5" value="10">
+      <label>SpațiuH</label><input type="number" id="tbLetter" step="0.1" value="0"><label>AlinX</label><select id="tbAlignX"><option value="left">Stânga</option><option value="center">Mijloc</option><option value="right">Dreapta</option></select>
+      <select id="tbMode"><option value="normal">Normal</option><option value="arc">Pe arc de cerc</option></select></div>
+    <div class="tb-row"><span class="tchk"><label><input type="checkbox" id="tbBold"> Îngroșat</label><label><input type="checkbox" id="tbItalic"> Înclinat</label></span>
+      <span class="tchk"><label><input type="checkbox" id="tbUpper"> Majuscule</label><label><input type="checkbox" id="tbWeld"> Sudat</label></span>
+      <label>SpațiuV</label><input type="number" id="tbLine" step="0.05" value="1.2"><label>AlinY</label><select id="tbAlignY"><option value="baseline">Linia de bază</option><option value="middle">Mijloc</option><option value="top">Sus</option></select>
+      <label>Offset</label><input type="number" id="tbBend" step="5" value="0" title="Raza arcului (mm)"></div>
+  </div>
+  <span class="grow"></span>
+  <div class="snapbox"><label class="chk" title="Lipire la grilă"><input type="checkbox" id="snapChk"> Grilă</label><label class="chk" title="Lipire la obiecte: noduri, mijloace, centre (Ctrl comută temporar)"><input type="checkbox" id="snapObjChk"> Obiecte</label></div>
+</div>
+
+<div id="main">
+  <div id="tools">
+    <span class="hgrip"></span>
+    <button data-tool="select" data-ic="select" class="on" title="Selecție (Esc)"></button>
+    <button data-tool="line" data-ic="line" title="Linii (Ctrl+L)"></button>
+    <button id="shapeTool" data-ic="rect" title="Forme geometrice – dublu clic pentru a alege forma"><span class="corner-tri"></span></button>
+    <button data-tool="node" data-ic="node" title="Editare noduri (Ctrl+`)"></button>
+    <button data-tool="trim" data-ic="scissors" title="Foarfecă – taie bucata de linie dintre intersecții (Trim / Cut away)"></button>
+    <button data-tool="text" data-ic="text" title="Text (Ctrl+T)"></button>
+    <button data-tool="position" data-ic="pin" title="Poziționează laserul (clic pe zona de lucru)"></button>
+    <button data-tool="measure" data-ic="measure" title="Măsoară"></button>
+    <span class="hgrip"></span>
+    <button data-cmd="offset" data-ic="offset" title="Offset forme (Alt+O)"></button>
+    <button data-cmd="weld" data-ic="weld" title="Sudează"></button>
+    <button data-cmd="subtract" data-ic="subtract" title="Scade"></button>
+    <button data-cmd="intersect" data-ic="intersect" title="Intersecție"></button>
+    <button data-cmd="gridArray" data-ic="gridArray" title="Matrice grilă"></button>
+    <button data-cmd="circArray" data-ic="circArray" title="Matrice circulară"></button>
+    <button data-cmd="trace" data-ic="trace" title="Trasează imaginea (Alt+T)"></button>
+    <button data-cmd="fillet" data-ic="fillet" title="Rotunjește colțurile"></button>
+    <button data-cmd="chamfer" data-ic="chamfer" title="Teșește colțurile"></button>
+    <label class="radius">Rază:</label><input type="number" id="cornerR" value="5.0" step="0.5" min="0.1">
+  </div>
+  <div id="canvasWrap">
+    <canvas id="cv"></canvas>
+    <div id="shapePop" class="hidden"></div>
+    <div id="selMove" class="hidden" title="Trage pentru a muta textul · dublu clic pentru editare">✥</div>
+    <div id="textEd" class="hidden"><textarea id="textEdArea" rows="1" spellcheck="false" placeholder="Scrie textul…"></textarea><div class="ted-bar"><span id="textEdMove" title="Trage pentru a muta textul">✥</span></div></div>
+    <div id="previewBar" class="hidden">
+      <button id="pvPlay" data-ic="play"></button>
+      <input type="range" id="simSlider" min="0" max="1000" value="1000">
+      <select id="pvSpeed"><option value="1">1×</option><option value="5">5×</option><option value="20" selected>20×</option><option value="100">100×</option></select>
+      <label class="chk"><input type="checkbox" id="pvTravel" checked> deplasări</label>
+      <span id="simInfo"></span>
+      <button id="pvSave">Salvează G-code</button>
+      <button id="btnClosePreview">✕</button>
+    </div>
+  </div>
+
+  <div id="vsplit" title="Trage pentru a redimensiona panoul"></div>
+  <div id="side">
+    <div class="dock" id="dockTop">
+      <div class="docktitle"><span id="dockTopTitle">Tăieri / Straturi</span><span class="dockbtns" title="Pliază / desfășoară panoul">▾</span></div>
+      <div class="dockbody">
+        <div class="dtab" id="tab-cuts">
+          <div class="cutsWrap">
+            <div id="layerTable"></div>
+            <div class="sidebtns">
+              <button id="lyUp" data-ic="up" title="Mută stratul mai sus"></button>
+              <button id="lyDown" data-ic="down" title="Mută stratul mai jos"></button>
+              <button id="lyDel" data-ic="trash" title="Șterge obiectele de pe strat" class="mt"></button>
+              <button id="lyCopy" data-ic="copy" title="Copiază setările stratului" class="mt"></button>
+              <button id="lyPaste" data-ic="paste" title="Lipește setările pe strat"></button>
+            </div>
+          </div>
+          <div id="layerQuick"></div>
+        </div>
+        <div class="dtab hidden" id="tab-move">
+          <div class="pos">X <b id="posX">–</b> &nbsp; Y <b id="posY">–</b> &nbsp; Z <b id="posZ">–</b></div>
+          <div class="movegrid">
+            <div class="jog">
+              <button data-jog="-1,1">↖</button><button data-jog="0,1">▲</button><button data-jog="1,1">↗</button>
+              <button data-jog="-1,0">◀</button><button id="btnJogHome" data-ic="home" title="Home"></button><button data-jog="1,0">▶</button>
+              <button data-jog="-1,-1">↙</button><button data-jog="0,-1">▼</button><button data-jog="1,-1">↘</button>
+            </div>
+            <div>
+              <div class="form2"><label>Distanță (mm)</label><input type="number" id="jogStep" value="10" step="1"><label>Viteză (mm/min)</label><input type="number" id="jogSpeed" value="3000" step="100"></div>
+              <div class="row"><button data-jogz="1">Z ▲</button><button data-jogz="-1">Z ▼</button><button id="btnFire" title="Ține apăsat">Fire</button><label class="chk"><input type="checkbox" id="jogCont"> Continuu (ține apăsat)</label></div>
+              <div class="row"><span class="small muted">Mută laserul la selecție:</span><div class="anchor" id="moveSelAnchor" title="Clic pe un punct: laserul merge acolo"></div></div>
+            </div>
+          </div>
+          <div class="row"><button id="btnSetOrigin">Setează originea</button><button id="btnClearOrigin">Șterge originea</button><button id="btnUnlock">Deblochează</button><button id="btnMoveTo">Mergi la X/Y…</button></div>
+        </div>
+        <div class="dtab hidden" id="tab-console">
+          <div id="console"></div>
+          <div class="row"><input id="cmdInput" placeholder="Comandă"><button id="btnSend">Trimite</button><button id="btnClearCon">Golește</button><button id="btnGrblSet">Setări GRBL ($$)</button></div>
+        </div>
+        <div class="dtab hidden" id="tab-macros">
+          <div id="macros"></div>
+          <div class="row"><button id="btnMacros">Editează macrocomenzile…</button></div>
+        </div>
+        <div class="dtab hidden" id="tab-camera">
+          <div class="row"><select id="camSel"><option value="">(nicio cameră)</option></select><button id="camStart">Pornește</button></div>
+          <video id="camVideo" autoplay muted playsinline></video>
+          <div class="row"><button id="camCapture">Actualizează fundalul</button><button id="camClear">Șterge fundalul</button><label>Opacitate</label><input type="range" id="camOpacity" min="0.1" max="1" step="0.05" value="0.6"></div>
+          <p class="small muted">Imaginea se întinde pe toată zona de lucru (fără calibrare de lentilă). Folosește-o doar ca ghid de poziționare.</p>
+        </div>
+        <div class="dtab hidden" id="tab-vartext">
+          <p class="small muted">Folosește în text: <code>{N}</code> = număr de serie, <code>{DATA}</code>, <code>{ORA}</code>.</p>
+          <div class="form2"><label>Început</label><input type="number" id="vtStart" value="1"><label>Sfârșit</label><input type="number" id="vtEnd" value="100">
+            <label>Curent</label><input type="number" id="vtCur" value="1"><label>Avans cu</label><input type="number" id="vtAdv" value="1">
+            <label>Cifre (zero în față)</label><input type="number" id="vtPad" value="0" min="0" max="8"><label>Avans automat la final</label><input type="checkbox" id="vtAuto" checked></div>
+          <div class="row"><button id="vtPrev">◀ Anterior</button><button id="vtNext">Următor ▶</button><button id="vtReset">Resetează</button></div>
+        </div>
+      </div>
+      <div class="tabs bottomtabs" id="topTabs">
+        <button data-tab="cuts" class="on">Tăieri / Straturi</button><button data-tab="move">Mișcare</button><button data-tab="console">Consolă</button><button data-tab="macros">Macro</button><button data-tab="camera">Cameră</button><button data-tab="vartext">Text variabil</button>
+      </div>
+    </div>
+
+    <div id="hsplit" title="Trage pentru a redimensiona panourile"></div>
+    <div class="dock" id="dockLaser">
+      <div class="docktitle"><span id="dockLaserTitle">Laser</span><span class="dockbtns" title="Pliază / desfășoară panoul">▾</span></div>
+      <div class="dockbody">
+        <div class="ltab" id="ltab-laser">
+          <div id="machineState">Deconectat</div>
+          <div class="bigbtns">
+            <button id="btnPause"><i data-ic="pause"></i> Pauză</button>
+            <button id="btnStop"><i data-ic="stop"></i> Stop</button>
+            <button id="btnStart" disabled><i data-ic="play"></i> Start</button>
+          </div>
+          <div class="midbtns">
+            <button id="btnFrame"><i data-ic="frame"></i> Cadru</button>
+            <button id="btnFrameHull"><i data-ic="frameC"></i> Cadru</button>
+            <button id="btnSendFile">Salvează G-code</button>
+            <button id="btnRunFile">Rulează G-code</button>
+          </div>
+          <div class="lrow">
+            <button id="btnHome"><i data-ic="home"></i> Home</button>
+            <button id="btnGoOrigin">Mergi la origine</button>
+            <label class="rt">Pornire din:</label>
+            <select id="startFrom"><option value="abs">Coordonate absolute</option><option value="user">Origine utilizator</option><option value="cur">Poziția curentă</option></select>
+          </div>
+          <div class="lrow jo"><span></span><span></span><label class="rt">Origine job</label><div class="anchor big" id="jobAnchor"></div></div>
+          <div class="lrow">
+            <label class="tog"><input type="checkbox" id="cutSel"><span></span> Taie doar selecția</label>
+            <button id="btnLastPos">Arată ultima poziție</button>
+          </div>
+          <div class="lrow">
+            <label class="tog"><input type="checkbox" id="useSelOrigin"><span></span> Origine din selecție</label>
+            <button id="btnOptim">Setări optimizare</button>
+          </div>
+          <div class="lrow dev">
+            <button id="btnDevices">Dispozitive</button>
+            <select id="portSel"><option value="">(Alege portul)</option><option value="__scan">Caută port USB…</option></select>
+            <select id="ctrlSel"><option>GRBL</option></select>
+          </div>
+          <div id="jobProgress" class="hidden"><div id="jobBar"></div><span id="jobText"></span></div>
+          <div class="ovr">
+            <span>Viteză <b id="ovF">100%</b> <button data-ov="146">−</button><button data-ov="144">100</button><button data-ov="145">+</button></span>
+            <span>Putere <b id="ovS">100%</b> <button data-ov="155">−</button><button data-ov="153">100</button><button data-ov="154">+</button></span>
+          </div>
+        </div>
+        <div class="ltab hidden" id="ltab-matlib">
+          <div id="matList"></div>
+          <div class="row"><button id="matApply">Aplică pe stratul selectat</button><button id="matAdd">Adaugă din strat</button><button id="matDel">Șterge</button></div>
+        </div>
+      </div>
+      <div class="tabs bottomtabs" id="laserTabs"><button data-ltab="laser" class="on">Laser</button><button data-ltab="matlib">Bibliotecă materiale</button></div>
+    </div>
+  </div>
+</div>
+
+<div id="palette"></div>
+<div id="statusbar">
+  <span id="stCursor">x: –, y: –</span>
+  <span id="stSel"></span>
+  <span id="stMachine"></span>
+  <span id="stEstimate"></span>
+  <span id="stMsg"></span>
+</div>
+
+<input type="file" id="fileImport" accept=".svg,.dxf,.png,.jpg,.jpeg,.bmp,.gif,.webp,.tif,.tiff,.lcp,.gcode,.nc" multiple hidden>
+<input type="file" id="fileOpen" accept=".lcp,.json" hidden>
+<input type="file" id="fileGcode" accept=".gcode,.nc,.gc,.ngc,.txt" hidden>
+
+<div id="modal" class="hidden"><div class="box" id="modalBox"></div></div>
+<div id="toast" class="hidden"></div>
+
+<script src="lib/opentype.min.js"></script>
+<script src="lib/fonts.js"></script>
+<script src="lib/clipper.js"></script>
+<script src="lib/qrcode.js"></script>
+<script src="lib/qrcode_UTF8.js"></script>
+<script src="icons.js"></script>
+<script src="tipdemos.js"></script>
+<script src="geometry.js"></script>
+<script src="importers.js"></script>
+<script src="gcode.js"></script>
+<script src="serial.js"></script>
+<script src="editor.js"></script>
+<script src="ui.js"></script>
+<script src="laserhelp.js"></script>
+<script src="ux.js"></script>
+<script src="spin.js"></script>
+<script src="layout.js"></script>
+<script src="custom.js"></script>
+</body>
+</html>

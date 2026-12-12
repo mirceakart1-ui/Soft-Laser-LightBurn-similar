@@ -1,0 +1,53 @@
+{
+  "name": "lasercerc",
+  "version": "3.4.0",
+  "description": "Program de gravură laser pentru cerc (GRBL)",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win dir --x64",
+    "portabil": "electron-builder --win portable --x64",
+    "installer": "makensis -DVER=3.4.0 installer.nsi"
+  },
+  "author": "Mircea Olar",
+  "license": "ISC",
+  "devDependencies": {
+    "electron": "^39.8.10",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "@fontsource/roboto": "^5.3.1",
+    "clipper-lib": "^6.4.2",
+    "opentype.js": "^2.0.1",
+    "qrcode-generator": "^2.0.4"
+  },
+  "productName": "LaserCerc",
+  "build": {
+    "appId": "ro.palatulcopiilor.lasercerc",
+    "productName": "LaserCerc",
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**/*"
+    ],
+    "win": {
+      "target": [
+        "portable",
+        "nsis"
+      ],
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "LaserCerc"
+    },
+    "portable": {
+      "artifactName": "LaserCerc-portabil-${version}.exe"
+    },
+    "directories": {
+      "output": "dist"
+    }
+  }
+}
