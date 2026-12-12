@@ -1,0 +1,4 @@
+LIBRARY BurnCraftThumb
+EXPORTS
+  DllGetClassObject PRIVATE
+  DllCanUnloadNow PRIVATE

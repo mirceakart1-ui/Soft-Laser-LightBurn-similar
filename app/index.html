@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob: mediastream:;">
-<title>&lt;fără titlu&gt; - GRBL - LaserCerc</title>
+<title>&lt;fără titlu&gt; - GRBL - BurnCraft Studio</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -263,13 +263,14 @@
   <span id="stMsg"></span>
 </div>
 
-<input type="file" id="fileImport" accept=".svg,.dxf,.png,.jpg,.jpeg,.bmp,.gif,.webp,.tif,.tiff,.lcp,.gcode,.nc" multiple hidden>
-<input type="file" id="fileOpen" accept=".lcp,.json" hidden>
+<input type="file" id="fileImport" accept=".svg,.dxf,.png,.jpg,.jpeg,.bmp,.gif,.webp,.tif,.tiff,.bcs,.lcp,.gcode,.nc" multiple hidden>
+<input type="file" id="fileOpen" accept=".bcs,.lcp,.json" hidden>
 <input type="file" id="fileGcode" accept=".gcode,.nc,.gc,.ngc,.txt" hidden>
 
 <div id="modal" class="hidden"><div class="box" id="modalBox"></div></div>
 <div id="toast" class="hidden"></div>
 
+<script src="logo-data.js"></script>
 <script src="lang-en.js"></script>
 <script src="i18n.js"></script>
 <script src="lib/opentype.min.js"></script>

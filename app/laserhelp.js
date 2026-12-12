@@ -20,7 +20,7 @@
     btnOptim: ['Setări optimizare', '', 'Ordinea în care laserul taie formele.', ['Întâi interiorul, apoi exteriorul', 'Drum cât mai scurt între forme']],
     btnDevices: ['Dispozitive', '', 'Alegi sau configurezi laserul: mărime masă, viteză, putere maximă.', ['Profiluri gata făcute: iKier K1 Pro, Sculpfun iCube', 'Orice laser GRBL se poate adăuga']],
     portSel: ['Port', '', 'Alegi portul USB (COM) la care e legat laserul și te conectezi.', ['Dacă nu apare, alege „Caută port USB…”', 'După conectare, starea apare deasupra butoanelor']],
-    ctrlSel: ['Controler', '', 'Tipul plăcii din laser. LaserCerc lucrează cu GRBL.', ['Majoritatea laserelor cu diodă au GRBL']],
+    ctrlSel: ['Controler', '', 'Tipul plăcii din laser. BurnCraft Studio lucrează cu GRBL.', ['Majoritatea laserelor cu diodă au GRBL']],
     ovF: ['Viteză în timpul lucrului', '', 'Schimbă viteza cât timp laserul lucrează, fără să oprești.', ['− / + cu câte 10 %', '100 = revii la viteza din setări']],
     ovS: ['Putere în timpul lucrului', '', 'Schimbă puterea cât timp laserul lucrează.', ['− / + cu câte 10 %', 'Dacă arde prea tare, scade puterea din mers']],
   };
@@ -103,7 +103,7 @@
       case 'btnOptim': return 'Deschide setările pentru ordinea de tăiere.';
       case 'btnDevices': return 'Deschide lista de lasere: mărime masă, viteză și putere maximă.';
       case 'portSel': return con ? 'Conectat. Alege „Deconectează” ca să eliberezi portul.' : 'Alege portul COM al laserului ca să te conectezi.';
-      case 'ctrlSel': return 'LaserCerc folosește controlere GRBL.';
+      case 'ctrlSel': return 'BurnCraft Studio folosește controlere GRBL.';
       case 'ovF': return need + 'Schimbă viteza din mers, fără să oprești lucrarea.';
       case 'ovS': return need + 'Schimbă puterea din mers, fără să oprești lucrarea.';
     }

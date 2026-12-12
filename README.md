@@ -1,4 +1,6 @@
-# LaserCerc
+# BurnCraft Studio
+
+<img src="app/logo.png" width="160">
 
 Program de gravură și tăiere laser pentru Windows, asemănător cu LightBurn, făcut pentru copiii de la Cercul de Grafică pe Calculator al Palatului Copiilor din Timișoara.
 
@@ -11,11 +13,11 @@ Funcționează cu lasere cu firmware **GRBL** conectate prin USB (testat pentru 
 - **Laser:** straturi cu viteză / putere / treceri, linie și umplere, gravare imagini cu dithering, previzualizare traseu și timp, cadru, test de material cu previzualizare, conectare USB, deplasare (jog), Home, pauză / stop, ajustare viteză și putere din mers.
 - **Interfață:** în stilul LightBurn, cu explicații animate pentru fiecare buton (ținând mouse-ul pe el), bare mutabile și insule plutitoare, meniu Vizualizare pentru ascuns butoane, „Mod ușor” pentru calculatoare slabe.
 - **Limbă:** română sau engleză (meniul Limbă / Language).
-- **Fișiere:** proiecte `.lcp` (se deschid cu dublu clic după instalare), export SVG, salvare G-code.
+- **Fișiere:** proiecte `.bcs` (se deschid cu dublu clic după instalare și au miniatură cu desenul în Explorer; merg și proiectele vechi `.lcp`), export SVG, salvare G-code.
 
 ## Instalare (pentru copii)
 
-Descarcă instalatorul din secțiunea **Releases** a acestui repository și urmează ghidul [`docs/Cum instalezi LaserCerc.pdf`](docs/Cum%20instalezi%20LaserCerc.pdf).
+Descarcă instalatorul din secțiunea **Releases** a acestui repository și urmează ghidul [`docs/Cum instalezi BurnCraft Studio.pdf`](docs/Cum%20instalezi%20BurnCraft%20Studio.pdf).
 
 Programul nu e semnat digital, așa că Windows poate afișa „Windows protected your PC”: apasă **More info → Run anyway** sau, înainte de dezarhivare, clic dreapta pe zip → **Properties → Unblock**.
 
@@ -45,5 +47,6 @@ Structura:
 | `app/tipdemos.js`, `app/laserhelp.js` | animațiile și explicațiile din tooltip-uri |
 | `app/layout.js`, `app/custom.js`, `app/ux.js`, `app/spin.js` | bare mutabile, Vizualizare, comenzi indisponibile, săgeți la câmpuri |
 | `installer.nsi` | scriptul instalatorului Windows |
+| `thumb/` | miniaturile din Explorer pentru fișierele `.bcs` (DLL Windows, se compilează cu `npm run thumb`) |
 
 Autor: Mircea Olar – Palatul Copiilor Timișoara

@@ -186,7 +186,7 @@ const TIPDEMOS = (() => {
       c.save(); c.globalAlpha = 1 - k; c.translate(190, 95); c.scale(1 - k * .6, 1 - k * .6); poly(c, rect(-35, -35, 70, 70), true, BLUE, BLUE_D); handles(c, -35, -35, 70, 70); c.restore(); },
     new(c, t, W, H) { grid(c, W, H); const k = seg(t, .3, .6); c.globalAlpha = 1 - k; poly(c, circ(90, 95, 30), true, BLUE, BLUE_D); poly(c, rect(170, 60, 70, 60), true, '#f2b632', '#b07d10'); c.globalAlpha = 1;
       if (t > .6) doc(c, 122, 55, seg(t, .6, .8), BLUE_D); },
-    open(c, t, W, H) { grid(c, W, H); const k = seg(t, .25, .65); doc(c, lerp(30, 122, k), lerp(110, 55, k), lerp(.6, 1, k)); if (t > .7) { c.globalAlpha = seg(t, .7, .85); label(c, 'proiect.lcp', 115, 145, BLUE_D); c.globalAlpha = 1; } },
+    open(c, t, W, H) { grid(c, W, H); const k = seg(t, .25, .65); doc(c, lerp(30, 122, k), lerp(110, 55, k), lerp(.6, 1, k)); if (t > .7) { c.globalAlpha = seg(t, .7, .85); label(c, 'proiect.bcs', 115, 145, BLUE_D); c.globalAlpha = 1; } },
     save(c, t, W, H) { grid(c, W, H); doc(c, 122, 40, 1); const k = seg(t, .3, .7); c.fillStyle = '#e8edf2'; c.fillRect(70, 150, 160, 10); c.fillStyle = '#5cb85c'; c.fillRect(70, 150, 160 * k, 10); if (k > .99) label(c, '✓ salvat', 125, 140, '#3b8a3b'); },
     import(c, t, W, H) { grid(c, W, H); poly(c, rect(150, 25, 130, 140), true, 'rgba(255,255,255,.6)', '#9aa7b3', 1.5, [5, 4]); const k = seg(t, .25, .65);
       c.save(); c.translate(lerp(40, 190, k), lerp(70, 70, k)); poly(c, circ(0, 0, 18), true, RED, '#a32'); poly(c, rect(15, 15, 30, 30), true, '#5cb85c', '#3b7'); c.restore();

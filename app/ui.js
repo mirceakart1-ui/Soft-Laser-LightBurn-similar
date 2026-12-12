@@ -1,4 +1,4 @@
-// LaserCerc 2 — interfață: meniuri, panouri, dialoguri, fișiere, laser
+// BurnCraft Studio — interfață: meniuri, panouri, dialoguri, fișiere, laser
 'use strict';
 (() => {
   const { S, $ } = LC; const { M } = Geo;
@@ -43,7 +43,7 @@
   const MENUS = {
     file: [['Proiect nou', 'Ctrl+N', 'new'], ['Deschide proiect…', 'Ctrl+O', 'open'], ['Salvează proiect', 'Ctrl+S', 'save'], ['Salvează ca…', 'Ctrl+Shift+S', 'saveAs'], '-',
       ['Importă (SVG, DXF, imagini)…', 'Ctrl+I', 'import'], ['Exportă SVG…', '', 'exportSvg'], ['Salvează G-code…', '', 'saveGcode'], ['Rulează fișier G-code…', '', 'runFile'], '-',
-      ['Setări dispozitiv…', '', 'device'], ['Setări optimizare…', '', 'optimize'], '-', ['Asociază fișierele .lcp cu LaserCerc', '', 'assoc']],
+      ['Setări dispozitiv…', '', 'device'], ['Setări optimizare…', '', 'optimize'], '-', ['Asociază fișierele .bcs cu BurnCraft Studio', '', 'assoc']],
     edit: [['Anulează', 'Ctrl+Z', 'undo'], ['Refă', 'Ctrl+Y', 'redo'], '-', ['Decupează', 'Ctrl+X', 'cut'], ['Copiază', 'Ctrl+C', 'copy'], ['Lipește', 'Ctrl+V', 'paste'],
       ['Lipește pe loc', 'Alt+V', 'pasteInPlace'], ['Duplică', 'Ctrl+D', 'duplicate'], ['Șterge', 'Del', 'delete'], '-', ['Selectează tot', 'Ctrl+A', 'selectAll'],
       ['Inversează selecția', 'Ctrl+Shift+I', 'invertSel'], ['Selectează tot de pe stratul curent', '', 'selLayer'], ['Selectează formele din interior', '', 'selInside'], ['Selectează formele mai mici', '', 'selSmaller'], '-', ['Șterge duplicatele', 'Alt+D', 'delDup'],
@@ -66,7 +66,7 @@
     lang: [[(window.LC_LANG === 'en' ? '' : '✓ ') + 'Română', '', 'lang:ro'], [(window.LC_LANG === 'en' ? '✓ ' : '') + 'English', '', 'lang:en']],
     window: [['Tăieri / Straturi', '', 'tab:cuts'], ['Mișcare', '', 'tab:move'], ['Consolă', '', 'tab:console'], ['Macrocomenzi', '', 'tab:macros'], ['Cameră', '', 'tab:camera'], ['Text variabil', '', 'tab:vartext'], ['Bibliotecă materiale', '', 'ltab:matlib'], '-', ['Resetează aranjarea ferestrelor și barelor', '', 'resetLayout'], '-',['Zoom pe zona de lucru', 'F', 'zoomFit'], ['Zoom pe selecție', '', 'zoomSel'], ['Zoom +', '+', 'zoomIn'], ['Zoom −', '-', 'zoomOut'], '-',
       ['Afișează umplerea formelor', '', 'toggleFill'], ['Lipire la grilă', '', 'toggleSnap'], ['Lipire la obiecte', '', 'toggleSnapObj']],
-    help: [['Scurtături de tastatură', 'F1', 'shortcuts'], ['Despre LaserCerc', '', 'about']],
+    help: [['Scurtături de tastatură', 'F1', 'shortcuts'], ['Despre BurnCraft Studio', '', 'about']],
   };
   let openMenu = null;
   document.querySelectorAll('#menubar .menu').forEach(el => {
@@ -88,7 +88,7 @@
 
   // ---------------- comenzi ----------------
   const CMD = {
-    new: () => { if (S.objects.length && !confirm('Începi un proiect nou? Modificările nesalvate se pierd.')) return; LC.pushUndo(); S.objects = []; S.sel = []; S.layers = {}; S.layerOrder = []; S.fileName = 'proiect'; S.fileHandle = null; S.named = false; S.dirty = false; LC.refresh(); },
+    new: async () => { if (S.objects.length && S.dirty && !(await ui.confirmAsk('Începi un proiect nou?', 'Modificările nesalvate se pierd.', 'Proiect nou', true))) return; LC.pushUndo(); S.objects = []; S.sel = []; S.layers = {}; S.layerOrder = []; S.fileName = 'proiect'; S.fileHandle = null; S.named = false; S.dirty = false; LC.refresh(); },
     open: () => $('fileOpen').click(), save: () => saveProject(false), saveAs: () => saveProject(true), import: () => $('fileImport').click(),
     exportSvg, saveGcode, runFile: () => $('fileGcode').click(), device: deviceDialog, optimize: optimizeDialog,
     undo: LC.undo, redo: LC.redo, cut: LC.cut, copy: LC.copy, paste: () => pasteSmart(), pasteInPlace: () => LC.paste(true), duplicate: LC.duplicate, delete: LC.del,
@@ -102,8 +102,8 @@
       if (!txt.length) LC.toast('Formele selectate sunt deja contururi (trasee)'); },
     selInside: LC.selectInside, selSmaller: LC.selectSmaller, delDup: LC.deleteDuplicates, mirrorLine: LC.mirrorAcrossLine, twoPoint: LC.startTwoPoint,
     dockL: () => LC.dock('left'), dockR: () => LC.dock('right'), dockU: () => LC.dock('up'), dockD: () => LC.dock('down'), qr: qrDialog,
-    nest: () => { const g = parseFloat(prompt('Spațiu între piese (mm):', '2')); if (!isNaN(g)) LC.nest(Math.max(0, g)); },
-    assoc: async () => { if (!window.electronFiles) return LC.toast('Disponibil doar în aplicația Windows'); const r = await window.electronFiles.registerType(); LC.toast(r === 'ok' ? 'Gata: fișierele .lcp se deschid acum cu dublu clic în LaserCerc' : r === 'doar Windows' ? 'Asocierea funcționează doar pe Windows' : 'Nu am putut înregistra asocierea', 5000); },
+    nest: async () => { const g = parseFloat(await ui.promptAsk('Spațiu între piese (mm):', '2')); if (!isNaN(g)) LC.nest(Math.max(0, g)); },
+    assoc: async () => { if (!window.electronFiles) return LC.toast('Disponibil doar în aplicația Windows'); const r = await window.electronFiles.registerType(); LC.toast(r === 'ok' ? 'Gata: fișierele .bcs se deschid acum cu dublu clic în BurnCraft Studio' : r === 'doar Windows' ? 'Asocierea funcționează doar pe Windows' : 'Nu am putut înregistra asocierea', 5000); },
     toBitmap: () => LC.toBitmap(), lock: () => LC.lockSel(true), unlock: () => LC.lockSel(false),
     group: LC.group, ungroup: LC.ungroup, mirrorH: () => LC.mirror('h'), mirrorV: () => LC.mirror('v'), rotR: () => LC.rotateSel(-90), rotL: () => LC.rotateSel(90),
     alignL: () => LC.align('left'), alignHC: () => LC.align('hc'), alignR: () => LC.align('right'), alignT: () => LC.align('top'), alignVC: () => LC.align('vc'), alignB: () => LC.align('bottom'), alignC: () => LC.align('center'),
@@ -115,9 +115,9 @@
     zoomFit: () => LC.fit(), zoomSel: () => { const b = LC.selBBox(); if (b) LC.fit([b[0] - 5, b[1] - 5, b[2] + 5, b[3] + 5]); }, zoomIn: () => zoom(1.25), zoomOut: () => zoom(0.8),
     toggleFill: () => { S.showFill = !S.showFill; LC.draw(); }, toggleSnapObj: () => { S.snapObj = !S.snapObj; $('snapObjChk').checked = S.snapObj; LC.save('snapObj', S.snapObj); LC.toast('Lipire la obiecte: ' + (S.snapObj ? 'pornită' : 'oprită')); },
     toggleSnap: () => { S.snap = !S.snap; $('snapChk').checked = S.snap; LC.save('snap', S.snap); },
-    shortcuts: shortcutsDialog, about: () => modal(`<h2>LaserCerc ${ui.VERSION}</h2><p>Program de proiectare și control pentru lasere cu GRBL (iKier K1 Pro, Sculpfun iCube și altele).</p><p class="muted">Realizat pentru Palatul Copiilor Timișoara.</p><div class="actions"><button data-close>OK</button></div>`),
+    shortcuts: shortcutsDialog, about: () => modal(`<div style="text-align:center"><img src="logo.png" style="width:150px;background:#fff;border-radius:18px;padding:10px"></div><h2 style="text-align:center">BurnCraft Studio ${ui.VERSION}</h2><p>Program de proiectare și control pentru lasere cu GRBL (iKier K1 Pro, Sculpfun iCube și altele).</p><p class="muted">Realizat pentru Palatul Copiilor Timișoara.</p><div class="actions"><button data-close>OK</button></div>`),
   };
-  ui.VERSION = '3.5';
+  ui.VERSION = '3.6';
   ui.MENUS = MENUS; ui.CMD = CMD; ui.run = c => run(c); ui.closeMenu = () => closeMenu();
   async function pasteSmart() {
     try {
@@ -320,7 +320,7 @@
   }
   const moveLayer = d => { const i = S.layerOrder.indexOf(S.selLayer), j = i + d; if (i < 0 || j < 0 || j >= S.layerOrder.length) return; LC.pushUndo(); [S.layerOrder[i], S.layerOrder[j]] = [S.layerOrder[j], S.layerOrder[i]]; LC.refresh(); };
   $('lyUp').onclick = () => moveLayer(-1); $('lyDown').onclick = () => moveLayer(1);
-  $('lyDel').onclick = () => { if (S.selLayer == null) return; if (!confirm('Ștergi toate obiectele de pe stratul ' + S.layers[S.selLayer].name + '?')) return; LC.pushUndo(); S.objects = S.objects.filter(o => o.layer !== S.selLayer); S.sel = S.sel.filter(id => S.objects.some(o => o.id === id)); LC.refresh(); };
+  $('lyDel').onclick = async () => { if (S.selLayer == null) return; if (!(await ui.confirmAsk('Ștergi toate obiectele de pe stratul ' + S.layers[S.selLayer].name + '?', 'Le poți aduce înapoi cu Anulează (Ctrl+Z).', 'Șterge', true))) return; LC.pushUndo(); S.objects = S.objects.filter(o => o.layer !== S.selLayer); S.sel = S.sel.filter(id => S.objects.some(o => o.id === id)); LC.refresh(); };
   let layerClip = null;
   $('lyCopy').onclick = () => { if (S.selLayer == null) return; layerClip = JSON.parse(JSON.stringify(S.layers[S.selLayer])); LC.toast('Setările stratului au fost copiate'); };
   $('lyPaste').onclick = () => { if (S.selLayer == null || !layerClip) return; LC.pushUndo(); const L = S.layers[S.selLayer]; Object.assign(L, layerClip, { id: L.id, color: L.color, name: L.name }); LC.refresh(); };
@@ -371,7 +371,7 @@
       const fill = p => { const set = (id, v) => { if (v === undefined) return; const el = $(id); if (el.type === 'checkbox') el.checked = !!v; else el.value = v; };
         set('cMode', p.mode); set('cSpeed', p.speed); set('cPower', p.power); set('cMin', p.minPower); set('cPasses', p.passes); set('cInt', p.interval); set('cDither', p.dither); set('cDpi', p.dpi); set('cAng', p.angle); set('cKerf', p.kerf); set('cAir', p.air); };
       $('cApplyP').onclick = () => { const p = all[+$('cPreset').value]; if (p) { fill(p); LC.toast('Preset aplicat: ' + p.name); } };
-      $('cSaveP').onclick = () => { const name = prompt('Numele presetului (material, grosime, operație):', ''); if (!name) return; const v = read(); delete v.name; delete v.output; userPresets.push(Object.assign({ name }, v)); LC.save('presets', userPresets); LC.toast('Preset salvat'); close(); cutDialog(L); };
+      $('cSaveP').onclick = async () => { const name = await ui.promptAsk('Numele presetului (material, grosime, operație):', ''); if (!name) return; const v = read(); delete v.name; delete v.output; userPresets.push(Object.assign({ name }, v)); LC.save('presets', userPresets); LC.toast('Preset salvat'); close(); cutDialog(L); };
       $('cDelP').onclick = () => { const i = +$('cPreset').value - PRESETS.length; if (i >= 0 && userPresets[i]) { userPresets.splice(i, 1); LC.save('presets', userPresets); close(); cutDialog(L); } };
       $('cOk').onclick = () => { LC.pushUndo(); Object.assign(L, read()); S.objects.forEach(o => { if (o.layer === L.id) delete o._pv; }); close(); LC.refresh(); };
     });
@@ -665,6 +665,25 @@
     });
   }
 
+  // ---------------- fereastră de întrebare în stilul aplicației (în loc de confirm / prompt ale Windows) ----------------
+  ui.ask = ({ title = '', text = '', icon = 'q', buttons = [{ label: 'Renunță', value: false }, { label: 'OK', value: true, accent: true }], input = null } = {}) => new Promise(res => {
+    const box = document.createElement('div'); box.id = 'askBox';
+    const esc2 = s => String(s).replace(/[&<>"]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
+    box.innerHTML = `<div class="ab"><div class="abh"><img src="${window.BC_LOGO || 'icon.png'}"><span>BurnCraft Studio</span></div>
+      <div class="abb"><div class="abi ${icon}">${icon === 'warn' ? '!' : icon === 'i' ? 'i' : '?'}</div><div style="flex:1"><div class="abt">${esc2(title)}</div><div class="abd">${esc2(text)}</div>${input !== null ? `<input type="text" id="askIn" value="${esc2(input)}">` : ''}</div></div>
+      <div class="abf">${buttons.map((b, i) => `<button data-i="${i}" class="${b.accent ? 'accent' : ''}${b.danger ? ' danger' : ''}">${esc2(b.label)}</button>`).join('')}</div></div>`;
+    document.body.appendChild(box);
+    const done = v => { box.remove(); document.removeEventListener('keydown', kd, true); res(v); };
+    const cancelV = buttons.find(b => b.cancel) || buttons[0];
+    const val = b => input !== null ? (b.value ? box.querySelector('#askIn').value : null) : b.value;
+    box.querySelectorAll('.abf button').forEach(bt => bt.onclick = () => done(val(buttons[+bt.dataset.i])));
+    const kd = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(val(cancelV)); } else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); const def = buttons.find(b => b.accent) || buttons[buttons.length - 1]; done(val(def)); } };
+    document.addEventListener('keydown', kd, true);
+    setTimeout(() => { const i = box.querySelector('#askIn'); if (i) { i.focus(); i.select(); } else (box.querySelector('.abf .accent') || box.querySelector('.abf button:last-child')).focus(); }, 0);
+  });
+  ui.confirmAsk = (title, text, okLabel = 'OK', danger = false) => ui.ask({ title, text, icon: danger ? 'warn' : 'q', buttons: [{ label: 'Renunță', value: false, cancel: true }, { label: okLabel, value: true, accent: !danger, danger }] });
+  ui.promptAsk = (title, def = '') => ui.ask({ title, icon: 'q', input: def, buttons: [{ label: 'Renunță', value: false, cancel: true }, { label: 'OK', value: true, accent: true }] });
+
   // ---------------- fișiere ----------------
   async function importFiles(files) {
     for (const f of files) {
@@ -673,7 +692,7 @@
         LC.pushUndo();
         if (ext === 'svg' || ext === 'dxf') { const ps = ext === 'svg' ? Importers.importSVG(await Importers.fileToText(f)) : Importers.importDXF(await Importers.fileToText(f));
           const ls = LC.placeColored(ps, { name: f.name }); if (ls.length > 1) LC.toast(`${f.name}: ${ls.length} culori → straturile ${ls.map(l => String(l).padStart(2, '0')).join(', ')}`, 4000); else { const b = LC.selBBox(); LC.toast(`Importat: ${f.name} (${r3(b[2] - b[0])} × ${r3(b[3] - b[1])} mm)`); } continue; }
-        else if (ext === 'lcp') { S.undo.pop(); await openProject(f); continue; }
+        else if (ext === 'bcs' || ext === 'lcp') { S.undo.pop(); await openProject(f); continue; }
         else if (/gcode|nc|gc|ngc/.test(ext)) { S.undo.pop(); loadGcodeFile(f); continue; }
         else await LC.addImage(await Importers.fileToDataURL(f), f.name);
         const b = LC.selBBox(); LC.toast(`Importat: ${f.name} (${r3(b[2] - b[0])} × ${r3(b[3] - b[1])} mm)`);
@@ -689,17 +708,43 @@
     }
     download(suggested, data, type); return true;
   }
+  // miniatura proiectului (desenul + logo-ul în colț) – Windows o arată ca iconiță a fișierului .bcs
+  const logoImg = new Image(); logoImg.src = window.BC_LOGO || 'logo.png';
+  function makeThumb() {
+    const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d');
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, N, N);
+    const objs = S.objects.filter(o => { const L = S.layers[o.layer]; return !L || L.show !== false; });
+    if (objs.length) {
+      let b = [1e9, 1e9, -1e9, -1e9]; objs.forEach(o => { const q = LC.bbox(o); b = [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[2]), Math.max(b[3], q[3])]; });
+      const pad = 18, k = (N - 2 * pad) / Math.max(b[2] - b[0], b[3] - b[1], 1e-3), ox = N / 2 - (b[0] + b[2]) / 2 * k, oy = N / 2 + (b[1] + b[3]) / 2 * k;
+      for (const o of objs) {
+        const L = S.layers[o.layer] || { color: '#000' };
+        if (o.type === 'image') { const pv = LC.imagePreview(o); if (!pv) continue; x.save(); x.translate(ox + o.cx * k, oy - o.cy * k); x.rotate(-(o.rot || 0) * Math.PI / 180); x.scale(o.flipX ? -1 : 1, o.flipY ? -1 : 1); x.drawImage(pv, -o.w * k / 2, -o.h * k / 2, o.w * k, o.h * k); x.restore(); continue; }
+        x.beginPath(); for (const p of o.paths || []) { p.pts.forEach((q, i) => i ? x.lineTo(ox + q[0] * k, oy - q[1] * k) : x.moveTo(ox + q[0] * k, oy - q[1] * k)); if (p.closed) x.closePath(); }
+        if (L.mode === 'fill' || L.mode === 'offset') { x.fillStyle = L.color; x.globalAlpha = 0.85; x.fill('evenodd'); x.globalAlpha = 1; }
+        x.strokeStyle = L.color; x.lineWidth = 1.8; x.lineJoin = 'round'; x.stroke();
+      }
+    }
+    // logo-ul în colțul din dreapta jos
+    if (logoImg.complete && logoImg.naturalWidth) { const s = 74, m = 6, X = N - s - m, Y = N - s - m;
+      x.save(); x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 6; x.fillStyle = '#fff'; x.beginPath(); x.roundRect ? x.roundRect(X, Y, s, s, 12) : x.rect(X, Y, s, s); x.fill(); x.restore();
+      x.strokeStyle = '#d0d5db'; x.lineWidth = 1; x.beginPath(); x.roundRect ? x.roundRect(X + .5, Y + .5, s - 1, s - 1, 12) : x.rect(X, Y, s, s); x.stroke();
+      x.drawImage(logoImg, X + 5, Y + 5, s - 10, s - 10); }
+    return c.toDataURL('image/png');
+  }
+  LC.makeThumb = makeThumb;
   async function saveProject(as) {
     const used = new Set(S.objects.filter(o => o.type === 'image').map(o => o.imgId)); const imgs = {}; used.forEach(id => imgs[id] = S.imgSrc.get(id));
-    const data = JSON.stringify({ app: 'LaserCerc', v: 2, machineKey: S.machine.key, layers: S.layers, layerOrder: S.layerOrder, objects: S.objects.map(LC.strip), images: imgs, nextGroup: S.nextGroup });
+    let thumb = ''; try { thumb = makeThumb(); } catch (e) { }
+    const data = JSON.stringify({ thumb, app: 'BurnCraft', v: 2, machineKey: S.machine.key, layers: S.layers, layerOrder: S.layerOrder, objects: S.objects.map(LC.strip), images: imgs, nextGroup: S.nextGroup });
     if (S.fileHandle && !as) { try { const w = await S.fileHandle.createWritable(); await w.write(data); await w.close(); S.dirty = false; LC.toast('Salvat: ' + S.fileName); LC.refresh(); return; } catch (e) {} }
-    const h = await writeFile(S.fileName + '.lcp', data, 'application/json', 'Proiect LaserCerc', 'lcp');
-    if (h && h.name) { S.fileHandle = h; S.fileName = h.name.replace(/\.lcp$/i, ''); }
+    const h = await writeFile(S.fileName + '.bcs', data, 'application/json', 'Proiect BurnCraft Studio', 'bcs');
+    if (h && h.name) { S.fileHandle = h; S.fileName = h.name.replace(/\.(bcs|lcp)$/i, ''); }
     if (h) { S.dirty = false; S.named = true; LC.toast('Proiect salvat'); LC.refresh(); }
   }
   async function openProject(file) {
     try {
-      const d = JSON.parse(await Importers.fileToText(file)); if (d.app !== 'LaserCerc') throw new Error('nu este un proiect LaserCerc');
+      const d = JSON.parse(await Importers.fileToText(file)); if (d.app !== 'BurnCraft Studio' && d.app !== 'BurnCraft') throw new Error('nu este un proiect BurnCraft Studio');
       LC.pushUndo();
       for (const [id, src] of Object.entries(d.images || {})) { S.imgSrc.set(id, src); S.images.set(id, await Importers.loadImage(src)); }
       if (d.v === 1) { // conversie din versiunea 1
@@ -708,7 +753,7 @@
           if (o.type === 'vector') { const cx = o.w0 * o.sx / 2, cy = o.h0 * o.sy / 2; const m = M.mul(M.tr(o.x + cx, o.y + cy), M.mul(M.rot(o.rot || 0), M.mul(M.tr(-cx, -cy), M.sc(o.sx, o.sy)))); LC.addObj({ type: 'vector', layer: lid, paths: Geo.xfPaths(o.paths, m) }, false); }
           else { const w = o.w0 * Math.abs(o.sx), h = o.h0 * Math.abs(o.sy); LC.addObj({ type: 'image', layer: lid, imgId: o.imgId, cx: o.x + w / 2, cy: o.y + h / 2, w, h, rot: 0, flipX: o.sx < 0, flipY: o.sy < 0, adj: { brightness: o.img.brightness || 0, contrast: o.img.contrast || 0, gamma: 1, threshold: o.img.threshold || 128 } }, false); } });
       } else { S.layers = d.layers; S.layerOrder = d.layerOrder; S.objects = d.objects; S.nextGroup = d.nextGroup || 1; }
-      S.sel = []; S.nextId = Math.max(0, ...S.objects.map(o => o.id)) + 1; S.fileName = file.name.replace(/\.(lcp|json)$/i, ''); S.fileHandle = null; S.dirty = false; S.named = true;
+      S.sel = []; S.nextId = Math.max(0, ...S.objects.map(o => o.id)) + 1; S.fileName = file.name.replace(/\.(bcs|lcp|json)$/i, ''); S.fileHandle = null; S.dirty = false; S.named = true;
       LC.refresh(); LC.toast('Proiect deschis: ' + file.name);
     } catch (e) { LC.toast('Nu pot deschide: ' + e.message, 5000); }
   }
@@ -735,14 +780,14 @@
     $('simInfo').textContent = f.name + ' · ' + GCode.fmtTime(p.time); $('previewBar').classList.remove('hidden'); LC.draw();
     LC.toast('Fișier G-code încărcat. Apasă Start pentru a-l trimite la laser.', 4000);
   }
-  // fișiere deschise din Windows (dublu clic pe .lcp sau „Deschide cu LaserCerc”)
+  // fișiere deschise din Windows (dublu clic pe .bcs / .lcp sau „Deschide cu BurnCraft Studio”)
   if (window.electronFiles) {
     window.electronFiles.onOpenFile(async f => {
       const bin = atob(f.b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
       const ext = f.name.split('.').pop().toLowerCase();
       const mime = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', bmp: 'image/bmp', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml' }[ext] || 'text/plain';
       const file = new File([u8], f.name, { type: mime });
-      if (ext === 'lcp') { if (S.dirty && S.objects.length && !confirm('Deschizi „' + f.name + '”? Modificările nesalvate din proiectul curent se pierd.')) return; await openProject(file); }
+      if (ext === 'bcs' || ext === 'lcp') { if (S.dirty && S.objects.length && !(await ui.confirmAsk('Deschizi „' + f.name + '”?', 'Modificările nesalvate din proiectul curent se pierd.', 'Deschide', true))) return; await openProject(file); }
       else if (/gcode|nc|gc|ngc/.test(ext)) loadGcodeFile(file);
       else importFiles([file]);
     });
@@ -878,7 +923,7 @@
   }
   $('matApply').onclick = () => { const p = PRESETS.concat(userPresets)[matSel]; const L = S.layers[S.selLayer]; if (!p) return LC.toast('Alege un material din listă'); if (!L) return LC.toast('Selectează un strat în Tăieri / Straturi');
     LC.pushUndo(); const c = Object.assign({}, p); delete c.name; Object.assign(L, c); LC.refresh(); LC.toast(`„${p.name}” aplicat pe ${L.name}`); };
-  $('matAdd').onclick = () => { const L = S.layers[S.selLayer]; if (!L) return LC.toast('Selectează un strat'); const name = prompt('Nume material (ex: Placaj 4 mm – tăiere):'); if (!name) return;
+  $('matAdd').onclick = async () => { const L = S.layers[S.selLayer]; if (!L) return LC.toast('Selectează un strat'); const name = await ui.promptAsk('Nume material (ex: Placaj 4 mm – tăiere):', ''); if (!name) return;
     const c = JSON.parse(JSON.stringify(L)); ['id', 'name', 'color', 'output', 'show'].forEach(k => delete c[k]); userPresets.push(Object.assign({ name }, c)); LC.save('presets', userPresets); renderMatLib(); };
   $('matDel').onclick = () => { const i = matSel - PRESETS.length; if (i < 0) return LC.toast('Se pot șterge doar materialele tale (★)'); userPresets.splice(i, 1); LC.save('presets', userPresets); matSel = -1; renderMatLib(); };
 
@@ -1159,8 +1204,8 @@
   // ---------------- tooltip-uri în stil Tinkercad (1 s = nume + tastă, încă 2 s = explicație) ----------------
   const HELP = {
     new: ['Proiect nou', 'Ctrl+N', 'Golește zona de lucru și începe un proiect nou.', ['Dacă ai modificări nesalvate, te întreabă înainte', 'Straturile revin la setările implicite']],
-    open: ['Deschide proiect', 'Ctrl+O', 'Deschide un proiect LaserCerc salvat (.lcp).', ['Proiectul păstrează formele, straturile și setările de tăiere', 'Poți deschide și cu dublu clic pe fișierul .lcp din Windows']],
-    save: ['Salvează proiectul', 'Ctrl+S', 'Salvează tot proiectul într-un fișier .lcp.', ['Prima dată te întreabă numele fișierului', 'Ctrl+Shift+S = Salvează ca… (alt nume)', 'Numele proiectului apare în bara de titlu']],
+    open: ['Deschide proiect', 'Ctrl+O', 'Deschide un proiect BurnCraft Studio salvat (.bcs; merg și proiectele vechi .lcp).', ['Proiectul păstrează formele, straturile și setările de tăiere', 'Poți deschide și cu dublu clic pe fișierul .bcs din Windows']],
+    save: ['Salvează proiectul', 'Ctrl+S', 'Salvează tot proiectul într-un fișier .bcs.', ['Prima dată te întreabă numele fișierului', 'Ctrl+Shift+S = Salvează ca… (alt nume)', 'Numele proiectului apare în bara de titlu']],
     import: ['Importă', 'Ctrl+I', 'Aduce în proiect desene (SVG, DXF) și imagini (PNG, JPG, BMP).', ['SVG-urile colorate ajung pe straturi diferite, după culoare', 'Imaginile se pot grava sau se pot trasa (Image Trace)', 'Poți și trage fișierul direct pe zona de lucru']],
     undo: ['Anulează', 'Ctrl+Z', 'Întoarce ultima modificare.', ['Poți apăsa de mai multe ori ca să mergi mai mult înapoi', 'Ctrl+Y = Refă']],
     redo: ['Refă', 'Ctrl+Y', 'Refă modificarea pe care tocmai ai anulat-o.', ['Funcționează doar imediat după Anulează']],
@@ -1290,17 +1335,26 @@
     if (e.key.startsWith('Arrow') && S.sel.length) { e.preventDefault(); const st = e.shiftKey ? 10 : e.ctrlKey ? 0.1 : 1; const d = { arrowleft: [-st, 0], arrowright: [st, 0], arrowup: [0, st], arrowdown: [0, -st] }[k]; LC.transformSel(M.tr(d[0], d[1])); }
   });
   document.addEventListener('change', e => { const t = e.target; if ((t.tagName === 'SELECT' || t.type === 'checkbox') && !t.closest('#modal')) setTimeout(() => t.blur(), 0); });
-  window.addEventListener('beforeunload', e => { if (S.dirty && S.objects.length) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', e => { if (window.electronFiles && window.electronFiles.onCloseRequest) return; if (S.dirty && S.objects.length) { e.preventDefault(); e.returnValue = ''; } });
+  // butonul X din Windows: întrebăm în fereastra programului (nu în fereastra albă a Windows)
+  if (window.electronFiles && window.electronFiles.onCloseRequest) window.electronFiles.onCloseRequest(async () => {
+    if (!(S.dirty && S.objects.length)) return window.electronFiles.forceClose();
+    if (document.getElementById('askBox')) return;
+    const r = await ui.ask({ title: 'Proiectul are modificări nesalvate.', text: 'Vrei să le salvezi înainte să închizi programul?', icon: 'warn',
+      buttons: [{ label: 'Renunță', value: 'cancel', cancel: true }, { label: 'Ieși fără salvare', value: 'quit', danger: true }, { label: 'Salvează', value: 'save', accent: true }] });
+    if (r === 'quit') window.electronFiles.forceClose();
+    else if (r === 'save') { await saveProject(); if (!S.dirty) window.electronFiles.forceClose(); }
+  });
 
   // ---------------- refresh ----------------
   ui.refresh = () => {
     renderLayers(); renderPalette(); ui.numbars(); textBar(); shapeBar(); updateEstimate();
-    document.title = (S.named ? S.fileName : '<fără titlu>') + (S.dirty ? ' *' : '') + ' - GRBL - LaserCerc ' + ui.VERSION;
+    document.title = (S.named ? S.fileName : '<fără titlu>') + (S.dirty ? ' *' : '') + ' - GRBL - BurnCraft Studio ' + ui.VERSION;
     const s = LC.selObjs(); $('stSel').textContent = s.length ? `${s.length} obiect(e) selectat(e)` : '';
   };
   window.addEventListener('resize', LC.resize);
-  $('verLabel').textContent = 'LaserCerc v' + ui.VERSION; applyUnits();
+  $('verLabel').innerHTML = '<img src="icon.png" style="width:16px;height:16px;vertical-align:-3px;margin-right:6px;border-radius:3px">BurnCraft Studio v' + ui.VERSION; applyUnits();
   Geo.loadBuiltinFonts(); renderMacros(); applyIcons(); refreshPortSel(); $('btnStart').disabled = true; saveVT();
-  document.title = '<fără titlu> - GRBL - LaserCerc';
+  document.title = '<fără titlu> - GRBL - BurnCraft Studio';
   LC.resize(); LC.fit(); LC.refresh();
 })();

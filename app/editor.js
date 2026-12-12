@@ -1,4 +1,4 @@
-// LaserCerc 2 — nucleul editorului: stare, obiecte, desenare, unelte, operații
+// BurnCraft Studio — nucleul editorului: stare, obiecte, desenare, unelte, operații
 'use strict';
 const LC = window.LC = {};
 (() => {
@@ -74,7 +74,7 @@ const LC = window.LC = {};
     for (const p of ps) { const q = p.pts; if (!q.length) continue; path.moveTo(q[0][0], q[0][1]); for (let i = 1; i < q.length; i++) path.lineTo(q[i][0], q[i][1]); if (p.closed) path.closePath(); }
     c = { v: ++geoSerial, paths: ps, n: ps.length, pts: ps.map(p => p.pts), cl: ps.map(p => !!p.closed), path, bb: Geo.bboxPaths(ps) || [0, 0, 0, 0], np: ps.reduce((s, p) => s + p.pts.length, 0) }; geoCache.set(o, c); return c;
   }
-  LC.geoOf = geoOf;
+  LC.geoOf = geoOf; LC.imagePreview = o => imagePreview(o);
   LC.bbox = o => o.type === 'image' ? GCode.imageBBox(o) : geoOf(o).bb.slice();
   LC.unionBBox = list => { let b = null; for (const o of list) { const q = LC.bbox(o); b = b ? [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[2]), Math.max(b[3], q[3])] : q.slice(); } return b; };
   LC.selBBox = () => LC.unionBBox(LC.selObjs());
@@ -708,7 +708,7 @@ const LC = window.LC = {};
   LC.mirror = ax => { const b = LC.selBBox(); if (!b) return; const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2; LC.transformSel(ax === 'h' ? M.sc(-1, 1, cx, cy) : M.sc(1, -1, cx, cy)); };
   LC.rotateSel = deg => { const b = LC.selBBox(); if (!b) return; LC.transformSel(M.rot(deg, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2)); };
   LC.del = () => { if (S.tool === 'node') { if (!LC.deleteNode()) LC.toast('Selectează un nod (clic pe el), apoi Delete'); return; } const s = needSel(); if (!s) return; LC.pushUndo(); S.objects = S.objects.filter(o => !S.sel.includes(o.id)); S.sel = []; LC.refresh(); };
-  LC.copy = () => { const s = needSel(); if (!s) return; S.clip = s.map(o => JSON.parse(JSON.stringify(LC.strip(o)))); S.clipTag = 'LaserCerc-clip-' + Date.now(); try { navigator.clipboard.writeText(S.clipTag).catch(() => {}); } catch (e) {} };
+  LC.copy = () => { const s = needSel(); if (!s) return; S.clip = s.map(o => JSON.parse(JSON.stringify(LC.strip(o)))); S.clipTag = 'BurnCraft-clip-' + Date.now(); try { navigator.clipboard.writeText(S.clipTag).catch(() => {}); } catch (e) {} };
   LC.cut = () => { LC.copy(); if (S.clip) LC.del(); };
   LC.paste = (inPlace) => {
     if (!S.clip) return; LC.pushUndo(); const ids = []; const gmap = {};

@@ -1,13 +1,14 @@
 {
-  "name": "lasercerc",
-  "version": "3.5.0",
-  "description": "Program de gravură laser pentru cerc (GRBL)",
+  "name": "burncraft-studio",
+  "version": "3.6.0",
+  "description": "BurnCraft Studio – program de gravură și tăiere laser (GRBL)",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "build": "electron-builder --win dir --x64",
     "portabil": "electron-builder --win portable --x64",
-    "installer": "makensis -DVER=3.5.0 installer.nsi"
+    "thumb": "x86_64-w64-mingw32-g++ -O2 -shared -static -o BurnCraftThumb.dll thumb/thumb.cpp thumb/thumb.def -lole32 -lgdi32 -lcrypt32 -lwindowscodecs -luuid -lshlwapi -Wl,--kill-at",
+    "installer": "makensis -DVER=3.6.0 installer.nsi"
   },
   "author": "Mircea Olar",
   "license": "ISC",
@@ -21,10 +22,10 @@
     "opentype.js": "^2.0.1",
     "qrcode-generator": "^2.0.4"
   },
-  "productName": "LaserCerc",
+  "productName": "BurnCraft Studio",
   "build": {
-    "appId": "ro.palatulcopiilor.lasercerc",
-    "productName": "LaserCerc",
+    "appId": "ro.palatulcopiilor.burncraft",
+    "productName": "BurnCraft Studio",
     "files": [
       "main.js",
       "preload.js",
@@ -35,16 +36,17 @@
         "portable",
         "nsis"
       ],
-      "signAndEditExecutable": false
+      "signAndEditExecutable": false,
+      "icon": "burncraft.ico"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "LaserCerc"
+      "shortcutName": "BurnCraft Studio"
     },
     "portable": {
-      "artifactName": "LaserCerc-portabil-${version}.exe"
+      "artifactName": "BurnCraft-Studio-portabil-${version}.exe"
     },
     "directories": {
       "output": "dist"

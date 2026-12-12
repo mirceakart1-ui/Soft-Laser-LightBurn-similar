@@ -1,0 +1,100 @@
+// BurnCraft Studio – previzualizare în Windows Explorer pentru proiectele .lcp
+// Fișierul .lcp e JSON; programul salvează la începutul lui "thumb": "data:image/png;base64,..."
+// (desenul + logo-ul în colț). Acest DLL citește acea imagine și o dă Explorer-ului ca miniatură.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <shlwapi.h>
+#include <thumbcache.h>
+#include <wincodec.h>
+#include <wincrypt.h>
+#include <new>
+#include <string>
+
+// {6B3F1C2A-8E4D-4C59-9A61-2F7B0C5D8E31}
+static const CLSID CLSID_BurnCraftThumb = { 0x6b3f1c2a, 0x8e4d, 0x4c59, { 0x9a, 0x61, 0x2f, 0x7b, 0x0c, 0x5d, 0x8e, 0x31 } };
+static LONG g_refs = 0;
+// IThumbnailProvider (lipsește din bibliotecile mingw)
+static const IID IID_IThumbnailProvider_ = { 0xe357fccd, 0xa995, 0x4576, { 0xb0, 0x1f, 0x23, 0x46, 0x30, 0x15, 0x4e, 0x96 } };
+
+static HRESULT decodePng(const BYTE *data, DWORD len, UINT cx, HBITMAP *out) {
+  IWICImagingFactory *f = nullptr; IWICStream *st = nullptr; IWICBitmapDecoder *dec = nullptr; IWICBitmapFrameDecode *fr = nullptr;
+  IWICBitmapScaler *sc = nullptr; IWICFormatConverter *cv = nullptr;
+  HRESULT hr = CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&f));
+  if (SUCCEEDED(hr)) hr = f->CreateStream(&st);
+  if (SUCCEEDED(hr)) hr = st->InitializeFromMemory(const_cast<BYTE *>(data), len);
+  if (SUCCEEDED(hr)) hr = f->CreateDecoderFromStream(st, nullptr, WICDecodeMetadataCacheOnDemand, &dec);
+  if (SUCCEEDED(hr)) hr = dec->GetFrame(0, &fr);
+  UINT w = 0, h = 0; if (SUCCEEDED(hr)) hr = fr->GetSize(&w, &h);
+  UINT tw = cx, th = cx;
+  if (SUCCEEDED(hr) && w && h) { if (w >= h) th = (UINT)((double)h * cx / w); else tw = (UINT)((double)w * cx / h); if (!tw) tw = 1; if (!th) th = 1; }
+  if (SUCCEEDED(hr)) hr = f->CreateBitmapScaler(&sc);
+  if (SUCCEEDED(hr)) hr = sc->Initialize(fr, tw, th, WICBitmapInterpolationModeFant);
+  if (SUCCEEDED(hr)) hr = f->CreateFormatConverter(&cv);
+  if (SUCCEEDED(hr)) hr = cv->Initialize(sc, GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom);
+  if (SUCCEEDED(hr)) {
+    BITMAPINFO bi = {}; bi.bmiHeader.biSize = sizeof(bi.bmiHeader); bi.bmiHeader.biWidth = tw; bi.bmiHeader.biHeight = -(LONG)th;
+    bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32; bi.bmiHeader.biCompression = BI_RGB;
+    void *bits = nullptr; HBITMAP hb = CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (!hb) hr = E_OUTOFMEMORY;
+    else { hr = cv->CopyPixels(nullptr, tw * 4, tw * 4 * th, (BYTE *)bits); if (SUCCEEDED(hr)) *out = hb; else DeleteObject(hb); }
+  }
+  if (cv) cv->Release(); if (sc) sc->Release(); if (fr) fr->Release(); if (dec) dec->Release(); if (st) st->Release(); if (f) f->Release();
+  return hr;
+}
+
+class Thumb : public IThumbnailProvider, public IInitializeWithStream {
+  LONG refs = 1; IStream *stream = nullptr;
+public:
+  Thumb() { InterlockedIncrement(&g_refs); }
+  virtual ~Thumb() { if (stream) stream->Release(); InterlockedDecrement(&g_refs); }
+  IFACEMETHODIMP QueryInterface(REFIID riid, void **ppv) {
+    if (!ppv) return E_POINTER;
+    if (riid == IID_IUnknown || riid == IID_IThumbnailProvider_) *ppv = static_cast<IThumbnailProvider *>(this);
+    else if (riid == IID_IInitializeWithStream) *ppv = static_cast<IInitializeWithStream *>(this);
+    else { *ppv = nullptr; return E_NOINTERFACE; }
+    AddRef(); return S_OK;
+  }
+  IFACEMETHODIMP_(ULONG) AddRef() { return InterlockedIncrement(&refs); }
+  IFACEMETHODIMP_(ULONG) Release() { LONG r = InterlockedDecrement(&refs); if (!r) delete this; return r; }
+  IFACEMETHODIMP Initialize(IStream *s, DWORD) { if (stream) return HRESULT_FROM_WIN32(ERROR_ALREADY_INITIALIZED); stream = s; stream->AddRef(); return S_OK; }
+  IFACEMETHODIMP GetThumbnail(UINT cx, HBITMAP *phbmp, WTS_ALPHATYPE *pdwAlpha) {
+    if (!stream || !phbmp) return E_UNEXPECTED;
+    // miniatura e la începutul fișierului: citim cel mult 3 MB
+    std::string buf; buf.resize(3 * 1024 * 1024); ULONG got = 0, total = 0;
+    while (total < buf.size()) { HRESULT r = stream->Read(&buf[total], (ULONG)(buf.size() - total), &got); if (FAILED(r) || !got) break; total += got; }
+    buf.resize(total);
+    const char *key = "\"thumb\":\"data:image/png;base64,"; size_t a = buf.find(key); if (a == std::string::npos) return E_FAIL;
+    a += strlen(key); size_t b = buf.find('"', a); if (b == std::string::npos) return E_FAIL;
+    DWORD n = 0; if (!CryptStringToBinaryA(buf.data() + a, (DWORD)(b - a), CRYPT_STRING_BASE64, nullptr, &n, nullptr, nullptr) || !n) return E_FAIL;
+    std::string png; png.resize(n);
+    if (!CryptStringToBinaryA(buf.data() + a, (DWORD)(b - a), CRYPT_STRING_BASE64, (BYTE *)&png[0], &n, nullptr, nullptr)) return E_FAIL;
+    HRESULT hr = decodePng((const BYTE *)png.data(), n, cx, phbmp);
+    if (SUCCEEDED(hr) && pdwAlpha) *pdwAlpha = WTSAT_ARGB;
+    return hr;
+  }
+};
+
+class Factory : public IClassFactory {
+  LONG refs = 1;
+public:
+  IFACEMETHODIMP QueryInterface(REFIID riid, void **ppv) {
+    if (riid == IID_IUnknown || riid == IID_IClassFactory) { *ppv = static_cast<IClassFactory *>(this); AddRef(); return S_OK; }
+    *ppv = nullptr; return E_NOINTERFACE;
+  }
+  IFACEMETHODIMP_(ULONG) AddRef() { return InterlockedIncrement(&refs); }
+  IFACEMETHODIMP_(ULONG) Release() { LONG r = InterlockedDecrement(&refs); if (!r) delete this; return r; }
+  IFACEMETHODIMP CreateInstance(IUnknown *outer, REFIID riid, void **ppv) {
+    if (outer) return CLASS_E_NOAGGREGATION;
+    Thumb *t = new (std::nothrow) Thumb(); if (!t) return E_OUTOFMEMORY;
+    HRESULT hr = t->QueryInterface(riid, ppv); t->Release(); return hr;
+  }
+  IFACEMETHODIMP LockServer(BOOL lock) { if (lock) InterlockedIncrement(&g_refs); else InterlockedDecrement(&g_refs); return S_OK; }
+};
+
+extern "C" HRESULT __stdcall DllGetClassObject(REFCLSID clsid, REFIID riid, void **ppv) {
+  if (clsid != CLSID_BurnCraftThumb) return CLASS_E_CLASSNOTAVAILABLE;
+  Factory *f = new (std::nothrow) Factory(); if (!f) return E_OUTOFMEMORY;
+  HRESULT hr = f->QueryInterface(riid, ppv); f->Release(); return hr;
+}
+extern "C" HRESULT __stdcall DllCanUnloadNow() { return g_refs == 0 ? S_OK : S_FALSE; }
+BOOL WINAPI DllMain(HINSTANCE h, DWORD reason, LPVOID) { if (reason == DLL_PROCESS_ATTACH) DisableThreadLibraryCalls(h); return TRUE; }

@@ -1,4 +1,4 @@
-// Săgeți sus/jos mereu vizibile pentru câmpurile numerice din bara de sus (stil LaserCerc)
+// Săgeți sus/jos mereu vizibile pentru câmpurile numerice din bara de sus (stil BurnCraft Studio)
 'use strict';
 (() => {
   const chev = up => `<svg viewBox="0 0 10 6" width="9" height="6"><path d="${up ? 'M1 5 5 1 9 5' : 'M1 1 5 5 9 1'}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;

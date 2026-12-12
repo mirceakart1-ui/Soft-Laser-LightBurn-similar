@@ -132,7 +132,7 @@ const GCode = (() => {
     const sMax = machine.sMax || 1000, rapid = machine.rapid || 6000;
     const L = [], moves = []; let cx = null, cy = null, lastF = null, lastS = null, time = 0, cutLen = 0;
     const out = (x, y) => [x + ox, (y + oy) * ys];
-    L.push('; Generat de LaserCerc 2', '; ' + new Date().toLocaleString('ro-RO'), 'G21', 'G90', 'M5');
+    L.push('; Generat de BurnCraft Studio', '; ' + new Date().toLocaleString('ro-RO'), 'G21', 'G90', 'M5');
     if (machine.startGcode) L.push(...machine.startGcode.split('\n').filter(s => s.trim()));
     const clampOn = opts.clamp && !(machine.rotary && machine.rotary.on);
     const clamp = (x, y) => clampOn ? [Math.max(0, Math.min(machine.w, x)), Math.max(0, Math.min(machine.h, y))] : [x, y];

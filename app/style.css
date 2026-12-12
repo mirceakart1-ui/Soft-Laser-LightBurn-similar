@@ -337,3 +337,40 @@ body.barDrag, body.barDrag * { cursor: grabbing !important; }
 /* Mod ușor: fără umbre, tranziții și animații decorative */
 body.lowPower *, body.lowPower *::before, body.lowPower *::after { transition: none !important; animation-duration: 0s !important; box-shadow: none !important; }
 body.lowPower #tip .pb i { animation: tipBar 2s linear forwards !important; }
+
+/* ===== stil unitar (întunecat) pentru lista de fonturi, cardurile de ajutor și ferestrele de confirmare ===== */
+#fontDrop { background: #2b2b2b; color: #e8e8e8; border: 1px solid #555; border-radius: 4px; }
+#fontDrop .fd-h { color: #8fa0b0; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; font-weight: 600; border-top: 1px solid #3c3c3c; }
+#fontDrop .fd-i { color: #eaeaea; } #fontDrop .fd-i:hover, #fontDrop .fd-i.act { background: #3d4a5a; } #fontDrop .fd-i.cur { background: #2d4a6e; box-shadow: inset 3px 0 0 var(--accent); }
+#fontDrop .fd-none { color: #999; }
+#fontDrop::-webkit-scrollbar { width: 10px; } #fontDrop::-webkit-scrollbar-thumb { background: #4a4a4a; border-radius: 5px; }
+#tipCard { background: #2f2f2f; color: #e6e6e6; border: 1px solid #555; box-shadow: 0 10px 30px #000b; }
+#tipCard::before { border-right-color: #2f2f2f; } #tipCard[data-side=below]::before { border-bottom-color: #2f2f2f; border-right-color: transparent; } #tipCard[data-side=left]::before { border-left-color: #2f2f2f; border-right-color: transparent; }
+#tipCard .ch { color: #f0f0f0; font-weight: 600; } #tipCard .cx { color: #aaa; } #tipCard .cx:hover { color: #fff; }
+#tipCard .cv { border-color: #474747; } #tipCard .cd { color: #cfcfcf; }
+#tipCard .cp { background: #2f2f2f; border-color: #bbb; color: #eee; } #tipCard .cp:hover { background: #3d3d3d; }
+.kb { border-color: #3d6f9e; background: #223447; color: #8cc8ff; }
+#tipCard .cm { background: transparent; color: #4fc3f7; border-color: #4fc3f7; } #tipCard .cm:hover { background: #24384a; }
+#tip { background: #1f2a36; border: 1px solid #3b4b5c; } #tip[data-side=right]::before { border-right-color: #3b4b5c; } #tip[data-side=below]::before { border-bottom-color: #3b4b5c; } #tip[data-side=left]::before { border-left-color: #3b4b5c; }
+#askBox { position: fixed; inset: 0; z-index: 300; background: rgba(10,12,16,.55); display: flex; align-items: center; justify-content: center; }
+#askBox .ab { width: 440px; background: #2f2f2f; color: #e8e8e8; border: 1px solid #555; border-radius: 8px; box-shadow: 0 18px 50px #000c; overflow: hidden; animation: tipIn .12s ease-out; }
+#askBox .abh { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #262626; border-bottom: 1px solid #3c3c3c; font-size: 12.5px; color: #bbb; }
+#askBox .abh img { width: 18px; height: 18px; border-radius: 4px; }
+#askBox .abb { display: flex; gap: 14px; padding: 18px 18px 8px; }
+#askBox .abi { width: 34px; height: 34px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; color: #fff; background: var(--accent); }
+#askBox .abi.warn { background: #e0a030; } #askBox .abi.q { background: #2f7fc1; }
+#askBox .abt { font-size: 15.5px; color: #fff; margin: 4px 0 6px; } #askBox .abd { font-size: 13px; color: #c4c4c4; line-height: 1.45; }
+#askBox input { width: 100%; margin-top: 10px; box-sizing: border-box; }
+#askBox .abf { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 18px 16px; }
+#askBox .abf button { min-width: 96px; padding: 6px 14px; border-radius: 4px; }
+#askBox .abf button.accent { background: var(--accent); border-color: var(--accent); color: #fff; } #askBox .abf button.danger { background: #b8433b; border-color: #b8433b; color: #fff; }
+
+.floatbar.vert { flex-direction: column; padding: 5px 3px; } .floatbar.vert > .tgroup { flex-direction: column; }
+.floatbar.vert .grip { width: 26px !important; height: 6px !important; margin: 3px auto !important; }
+.floatbar.snapped { outline: 2px solid #4fc3f7; outline-offset: 1px; }
+/* butoane de unelte mutate în bara de poziție */
+#numbar > .tgroup > button[data-cmd], #numbar > .tgroup > button[data-tool], #numbar > .tgroup > #shapeTool { background: transparent; border: 1px solid transparent; width: 31px; height: 31px; padding: 0; color: #eaeaea; position: relative; }
+#numbar > .tgroup > button[data-cmd]:hover, #numbar > .tgroup > button[data-tool]:hover { background: #474747; } #numbar > .tgroup > button.on { background: #2d4a6e; border-color: var(--accent); }
+#numbar > .tgroup:has(> button[data-cmd]), #numbar > .tgroup:has(> button[data-tool]) { gap: 1px; }
+#toolbar:has(> .tgroup[data-g^="numbar"]) { height: auto !important; min-height: 38px; padding-top: 4px; padding-bottom: 4px; align-items: center; }
+#toolbar > .tgroup[data-g^="numbar"] { gap: 8px; padding: 0 4px; }
