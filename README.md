@@ -10,6 +10,7 @@ Funcționează cu lasere cu firmware **GRBL** conectate prin USB (testat pentru 
 - **Import:** SVG (fiecare culoare pe alt strat), DXF, imagini (PNG, JPG, BMP), Image Trace (imagine → contur).
 - **Laser:** straturi cu viteză / putere / treceri, linie și umplere, gravare imagini cu dithering, previzualizare traseu și timp, cadru, test de material cu previzualizare, conectare USB, deplasare (jog), Home, pauză / stop, ajustare viteză și putere din mers.
 - **Interfață:** în stilul LightBurn, cu explicații animate pentru fiecare buton (ținând mouse-ul pe el), bare mutabile și insule plutitoare, meniu Vizualizare pentru ascuns butoane, „Mod ușor” pentru calculatoare slabe.
+- **Limbă:** română sau engleză (meniul Limbă / Language).
 - **Fișiere:** proiecte `.lcp` (se deschid cu dublu clic după instalare), export SVG, salvare G-code.
 
 ## Instalare (pentru copii)

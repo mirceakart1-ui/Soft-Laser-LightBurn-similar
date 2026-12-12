@@ -1,13 +1,13 @@
 {
   "name": "lasercerc",
-  "version": "3.4.0",
+  "version": "3.5.0",
   "description": "Program de gravură laser pentru cerc (GRBL)",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "build": "electron-builder --win dir --x64",
     "portabil": "electron-builder --win portable --x64",
-    "installer": "makensis -DVER=3.4.0 installer.nsi"
+    "installer": "makensis -DVER=3.5.0 installer.nsi"
   },
   "author": "Mircea Olar",
   "license": "ISC",

@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('electronFiles', {
   onOpenFile: cb => ipcRenderer.on('open-file', (e, f) => cb(f)),
   ready: () => ipcRenderer.send('renderer-ready'),
   registerType: () => ipcRenderer.invoke('register-file-type'),
+  setLang: l => ipcRenderer.send('set-lang', l),
 });
 contextBridge.exposeInMainWorld('electronSerial', {
   onPortList: cb => ipcRenderer.on('serial-port-list', (e, ports) => cb(ports)),

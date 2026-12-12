@@ -45,6 +45,7 @@ if (!gotLock) app.quit();
 app.on('second-instance', (e, argv) => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } sendFiles(filesFromArgv(argv)); });
 ipcMain.on('renderer-ready', () => { rendererReady = true; const l = pendingFiles; pendingFiles = []; sendFiles(l); });
 ipcMain.handle('register-file-type', () => registerFileType(true));
+let uiLang = 'ro'; ipcMain.on('set-lang', (e, l) => { uiLang = l === 'en' ? 'en' : 'ro'; });
 
 let win = null;
 let pendingSerialCallback = null;
@@ -90,8 +91,8 @@ function createWindow() {
 
   // Butonul X: dacă proiectul are modificări nesalvate, întrebăm (altfel Electron blochează închiderea în tăcere)
   win.webContents.on('will-prevent-unload', event => {
-    const r = dialog.showMessageBoxSync(win, { type: 'question', buttons: ['Ieși fără salvare', 'Renunță'], defaultId: 1, cancelId: 1,
-      title: 'LaserCerc', message: 'Proiectul are modificări nesalvate.', detail: 'Vrei să închizi programul fără să salvezi?' });
+    const r = dialog.showMessageBoxSync(win, { type: 'question', buttons: uiLang === 'en' ? ['Quit without saving', 'Cancel'] : ['Ieși fără salvare', 'Renunță'], defaultId: 1, cancelId: 1,
+      title: 'LaserCerc', message: uiLang === 'en' ? 'The project has unsaved changes.' : 'Proiectul are modificări nesalvate.', detail: uiLang === 'en' ? 'Do you want to close the program without saving?' : 'Vrei să închizi programul fără să salvezi?' });
     if (r === 0) event.preventDefault();
   });
   win.loadFile(path.join(__dirname, 'app', 'index.html'));

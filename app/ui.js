@@ -63,7 +63,7 @@
       ['Matrice în grilă…', '', 'gridArray'], ['Matrice circulară…', '', 'circArray']],
     laser: [['Test de material…', '', 'matTest'], ['Setări GRBL ($$)…', '', 'grbl'], ['Macrocomenzi…', '', 'macros'], ['Mergi la poziția…', '', 'moveTo'], '-',
       ['Previzualizare', 'Alt+P', 'preview'], ['Cadru', '', 'frame'], ['Start', 'Alt+S', 'start'], ['Pauză / Continuă', '', 'pause'], ['Stop', 'Alt+X', 'stop']],
-    lang: [['✓ Română', '', 'noop']],
+    lang: [[(window.LC_LANG === 'en' ? '' : '✓ ') + 'Română', '', 'lang:ro'], [(window.LC_LANG === 'en' ? '✓ ' : '') + 'English', '', 'lang:en']],
     window: [['Tăieri / Straturi', '', 'tab:cuts'], ['Mișcare', '', 'tab:move'], ['Consolă', '', 'tab:console'], ['Macrocomenzi', '', 'tab:macros'], ['Cameră', '', 'tab:camera'], ['Text variabil', '', 'tab:vartext'], ['Bibliotecă materiale', '', 'ltab:matlib'], '-', ['Resetează aranjarea ferestrelor și barelor', '', 'resetLayout'], '-',['Zoom pe zona de lucru', 'F', 'zoomFit'], ['Zoom pe selecție', '', 'zoomSel'], ['Zoom +', '+', 'zoomIn'], ['Zoom −', '-', 'zoomOut'], '-',
       ['Afișează umplerea formelor', '', 'toggleFill'], ['Lipire la grilă', '', 'toggleSnap'], ['Lipire la obiecte', '', 'toggleSnapObj']],
     help: [['Scurtături de tastatură', 'F1', 'shortcuts'], ['Despre LaserCerc', '', 'about']],
@@ -117,7 +117,7 @@
     toggleSnap: () => { S.snap = !S.snap; $('snapChk').checked = S.snap; LC.save('snap', S.snap); },
     shortcuts: shortcutsDialog, about: () => modal(`<h2>LaserCerc ${ui.VERSION}</h2><p>Program de proiectare și control pentru lasere cu GRBL (iKier K1 Pro, Sculpfun iCube și altele).</p><p class="muted">Realizat pentru Palatul Copiilor Timișoara.</p><div class="actions"><button data-close>OK</button></div>`),
   };
-  ui.VERSION = '3.4';
+  ui.VERSION = '3.5';
   ui.MENUS = MENUS; ui.CMD = CMD; ui.run = c => run(c); ui.closeMenu = () => closeMenu();
   async function pasteSmart() {
     try {
@@ -133,7 +133,7 @@
     } catch (e) {}
     LC.paste(false);
   }
-  function run(c) { if (c.startsWith('tab:')) return showTab(c.slice(4)); if (c.startsWith('ltab:')) return showLTab(c.slice(5)); if (c.startsWith('tool:')) { LC.setTool(c.slice(5)); return; } const f = CMD[c]; if (f) f(); }
+  function run(c) { if (c.startsWith('lang:')) { const l = c.slice(5); if (l !== window.LC_LANG) { LC.save('lang', l); location.reload(); } return; } if (c.startsWith('tab:')) return showTab(c.slice(4)); if (c.startsWith('ltab:')) return showLTab(c.slice(5)); if (c.startsWith('tool:')) { LC.setTool(c.slice(5)); return; } const f = CMD[c]; if (f) f(); }
   ui.run = run;
   function zoom(k) { const r = $('cv').getBoundingClientRect(); const cx = r.width / 2, cy = r.height / 2, p = LC.s2w(cx, cy); S.view.scale *= k; S.view.ox = cx - p[0] * S.view.scale; S.view.oy = cy + p[1] * S.view.scale; LC.draw(); }
   document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => run(b.dataset.cmd));
@@ -295,7 +295,7 @@
     const used = LC.usedLayers();
     if (!used.some(l => l.id === S.selLayer)) S.selLayer = used.length ? used[0].id : null;
     const cb = (L, f) => `<input type="checkbox" data-f="${f}" ${L[f] !== false && L[f] ? 'checked' : ''}>`;
-    $('layerTable').innerHTML = `<table><tr><th>#</th><th>Strat</th><th>Mod</th><th>Viteză / Putere</th><th>Ieșire</th><th>Arată</th><th>Aer</th></tr>` +
+    $('layerTable').innerHTML = `<table><tr><th>#</th><th>Strat</th><th>Mod</th><th>Viteză / Putere</th><th>La laser</th><th>Arată</th><th>Aer</th></tr>` +
       used.map(L => `<tr data-id="${L.id}" class="${L.id === S.selLayer ? 'sel' : ''}"><td><span class="sw" style="background:${L.color}">${L.id >= 30 ? 'T' + (L.id - 29) : String(L.id).padStart(2, '0')}</span></td><td>${esc(L.name)}</td><td><select class="modeSel" data-id="${L.id}">${Object.entries(LC.MODE_RO).map(([k, v]) => `<option value="${k}" ${L.mode === k ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
         <td class="sp">${L.speed}<span class="un"> mm/m</span> <span class="sl">/</span> ${L.power}<span class="un"> %</span>${L.passes > 1 ? ' <span class="un">×</span>' + L.passes : ''}</td><td>${cb(L, 'output')}</td><td><input type="checkbox" data-f="show" ${L.show !== false ? 'checked' : ''}></td><td>${cb(L, 'air')}</td></tr>`).join('') + '</table>';
     $('layerTable').querySelectorAll('tr[data-id]').forEach(tr => {

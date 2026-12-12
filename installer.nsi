@@ -2,7 +2,7 @@ Unicode true
 SetCompressor /SOLID lzma
 !define APP "LaserCerc"
 !ifndef VER
-  !define VER "3.4.0"
+  !define VER "3.5.0"
 !endif
 !ifndef SRC
   !define SRC "dist\win-unpacked"
