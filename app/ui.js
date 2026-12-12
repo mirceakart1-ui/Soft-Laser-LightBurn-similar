@@ -88,8 +88,8 @@
 
   // ---------------- comenzi ----------------
   const CMD = {
-    new: async () => { if (S.objects.length && S.dirty && !(await ui.confirmAsk('Începi un proiect nou?', 'Modificările nesalvate se pierd.', 'Proiect nou', true))) return; LC.pushUndo(); S.objects = []; S.sel = []; S.layers = {}; S.layerOrder = []; S.fileName = 'proiect'; S.fileHandle = null; S.named = false; S.dirty = false; LC.refresh(); },
-    open: () => $('fileOpen').click(), save: () => saveProject(false), saveAs: () => saveProject(true), import: () => $('fileImport').click(),
+    new: async () => { if (S.objects.length && S.dirty && !(await ui.confirmAsk('Începi un proiect nou?', 'Modificările nesalvate se pierd.', 'Proiect nou', true))) return; LC.pushUndo(); S.objects = []; S.sel = []; S.layers = {}; S.layerOrder = []; S.fileName = 'proiect'; S.fileHandle = null; S.filePath = null; S.named = false; S.dirty = false; LC.refresh(); },
+    open: async () => { const EF = window.electronFiles; if (EF && EF.openDialog) { if (S.dirty && S.objects.length && !(await ui.confirmAsk('Deschizi alt proiect?', 'Modificările nesalvate din proiectul curent se pierd.', 'Deschide', true))) return; const r = await EF.openDialog(window.LC_LANG === 'en'); if (!r) return; if (r.error) return LC.toast('Nu pot deschide: ' + r.error, 5000); return openProject(new File([r.data], r.name), r.path); } $('fileOpen').click(); }, save: () => saveProject(false), saveAs: () => saveProject(true), import: () => $('fileImport').click(),
     exportSvg, saveGcode, runFile: () => $('fileGcode').click(), device: deviceDialog, optimize: optimizeDialog,
     undo: LC.undo, redo: LC.redo, cut: LC.cut, copy: LC.copy, paste: () => pasteSmart(), pasteInPlace: () => LC.paste(true), duplicate: LC.duplicate, delete: LC.del,
     selectAll: LC.selectAll, invertSel: () => { S.sel = S.objects.filter(o => !S.sel.includes(o.id)).map(o => o.id); LC.refresh(); },
@@ -117,7 +117,7 @@
     toggleSnap: () => { S.snap = !S.snap; $('snapChk').checked = S.snap; LC.save('snap', S.snap); },
     shortcuts: shortcutsDialog, about: () => modal(`<div style="text-align:center"><img src="logo.png" style="width:150px;background:#fff;border-radius:18px;padding:10px"></div><h2 style="text-align:center">BurnCraft Studio ${ui.VERSION}</h2><p>Program de proiectare și control pentru lasere cu GRBL (iKier K1 Pro, Sculpfun iCube și altele).</p><p class="muted">Realizat pentru Palatul Copiilor Timișoara.</p><div class="actions"><button data-close>OK</button></div>`),
   };
-  ui.VERSION = '3.6.2';
+  ui.VERSION = '3.6.3';
   ui.MENUS = MENUS; ui.CMD = CMD; ui.run = c => run(c); ui.closeMenu = () => closeMenu();
   async function pasteSmart() {
     try {
@@ -770,12 +770,21 @@
   async function saveProject(as) {
     const used = new Set(S.objects.filter(o => o.type === 'image').map(o => o.imgId)); const imgs = {}; used.forEach(id => imgs[id] = S.imgSrc.get(id));
     const data = await buildBcs(JSON.stringify({ app: 'BurnCraft', v: 2, machineKey: S.machine.key, layers: S.layers, layerOrder: S.layerOrder, objects: S.objects.map(LC.strip), images: imgs, nextGroup: S.nextGroup }));
+    const EF = window.electronFiles;
+    if (EF && EF.writeFile) {
+      // în aplicația Windows: Ctrl+S scrie direct peste fișierul deschis/salvat; doar prima dată (sau „Salvează ca…”) întreabă unde
+      let p = !as && S.filePath && /\.bcs$/i.test(S.filePath) ? S.filePath : null;
+      if (!p) { p = await EF.saveDialog((S.filePath ? S.filePath.replace(/\.(lcp|json)$/i, '.bcs') : S.fileName + '.bcs'), window.LC_LANG === 'en'); if (!p) return; if (!/\.bcs$/i.test(p)) p += '.bcs'; }
+      const r = await EF.writeFile(p, new Uint8Array(await data.arrayBuffer()));
+      if (!r || !r.ok) { LC.toast('Nu am putut salva: ' + (r && r.error || ''), 6000); return; }
+      S.filePath = p; S.fileName = r.name.replace(/\.(bcs|lcp)$/i, ''); S.dirty = false; S.named = true; LC.toast('Salvat: ' + r.name); LC.refresh(); return;
+    }
     if (S.fileHandle && !as) { try { const w = await S.fileHandle.createWritable(); await w.write(data); await w.close(); S.dirty = false; LC.toast('Salvat: ' + S.fileName); LC.refresh(); return; } catch (e) {} }
     const h = await writeFile(S.fileName + '.bcs', data, 'image/png', 'Proiect BurnCraft Studio', 'bcs');
     if (h && h.name) { S.fileHandle = h; S.fileName = h.name.replace(/\.(bcs|lcp)$/i, ''); }
     if (h) { S.dirty = false; S.named = true; LC.toast('Proiect salvat'); LC.refresh(); }
   }
-  async function openProject(file) {
+  async function openProject(file, fullPath) {
     try {
       const d = JSON.parse(await readBcsText(file)); if (d.app !== 'BurnCraft Studio' && d.app !== 'BurnCraft' && d.app !== 'LaserCerc') throw new Error('nu este un proiect BurnCraft Studio');
       LC.pushUndo();
@@ -786,7 +795,7 @@
           if (o.type === 'vector') { const cx = o.w0 * o.sx / 2, cy = o.h0 * o.sy / 2; const m = M.mul(M.tr(o.x + cx, o.y + cy), M.mul(M.rot(o.rot || 0), M.mul(M.tr(-cx, -cy), M.sc(o.sx, o.sy)))); LC.addObj({ type: 'vector', layer: lid, paths: Geo.xfPaths(o.paths, m) }, false); }
           else { const w = o.w0 * Math.abs(o.sx), h = o.h0 * Math.abs(o.sy); LC.addObj({ type: 'image', layer: lid, imgId: o.imgId, cx: o.x + w / 2, cy: o.y + h / 2, w, h, rot: 0, flipX: o.sx < 0, flipY: o.sy < 0, adj: { brightness: o.img.brightness || 0, contrast: o.img.contrast || 0, gamma: 1, threshold: o.img.threshold || 128 } }, false); } });
       } else { S.layers = d.layers; S.layerOrder = d.layerOrder; S.objects = d.objects; S.nextGroup = d.nextGroup || 1; }
-      S.sel = []; S.nextId = Math.max(0, ...S.objects.map(o => o.id)) + 1; S.fileName = file.name.replace(/\.(bcs|lcp|json)$/i, ''); S.fileHandle = null; S.dirty = false; S.named = true;
+      S.sel = []; S.nextId = Math.max(0, ...S.objects.map(o => o.id)) + 1; S.fileName = file.name.replace(/\.(bcs|lcp|json)$/i, ''); S.fileHandle = null; S.filePath = fullPath || null; S.dirty = false; S.named = true;
       LC.refresh(); LC.toast('Proiect deschis: ' + file.name);
     } catch (e) { LC.toast('Nu pot deschide: ' + e.message, 5000); }
   }
@@ -820,7 +829,7 @@
       const ext = f.name.split('.').pop().toLowerCase();
       const mime = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', bmp: 'image/bmp', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml' }[ext] || 'text/plain';
       const file = new File([u8], f.name, { type: mime });
-      if (ext === 'bcs' || ext === 'lcp') { if (S.dirty && S.objects.length && !(await ui.confirmAsk('Deschizi „' + f.name + '”?', 'Modificările nesalvate din proiectul curent se pierd.', 'Deschide', true))) return; await openProject(file); }
+      if (ext === 'bcs' || ext === 'lcp') { if (S.dirty && S.objects.length && !(await ui.confirmAsk('Deschizi „' + f.name + '”?', 'Modificările nesalvate din proiectul curent se pierd.', 'Deschide', true))) return; await openProject(file, f.path); }
       else if (/gcode|nc|gc|ngc/.test(ext)) loadGcodeFile(file);
       else importFiles([file]);
     });

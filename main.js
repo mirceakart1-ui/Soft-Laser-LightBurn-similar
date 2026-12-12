@@ -46,6 +46,17 @@ function registerFileType(force) {
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) app.quit();
 app.on('second-instance', (e, argv) => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } sendFiles(filesFromArgv(argv)); });
+// ---- salvare / deschidere directă pe disc (Ctrl+S scrie peste fișierul deja salvat, fără să mai întrebe) ----
+ipcMain.handle('file-write', async (e, p, data) => { try { fs.writeFileSync(p, Buffer.from(data)); return { ok: true, name: path.basename(p) }; } catch (err) { return { ok: false, error: err.message }; } });
+ipcMain.handle('file-save-dialog', async (e, defName, en) => {
+  const r = await dialog.showSaveDialog(win, { title: en ? 'Save project' : 'Salvează proiectul', defaultPath: defName, filters: [{ name: en ? 'BurnCraft Studio project' : 'Proiect BurnCraft Studio', extensions: ['bcs'] }] });
+  return r.canceled ? null : r.filePath;
+});
+ipcMain.handle('file-open-dialog', async (e, en) => {
+  const r = await dialog.showOpenDialog(win, { title: en ? 'Open project' : 'Deschide proiect', properties: ['openFile'], filters: [{ name: en ? 'BurnCraft Studio project' : 'Proiect BurnCraft Studio', extensions: ['bcs', 'lcp', 'json'] }] });
+  if (r.canceled || !r.filePaths[0]) return null; const p = r.filePaths[0];
+  try { return { path: p, name: path.basename(p), data: new Uint8Array(fs.readFileSync(p)) }; } catch (err) { return { error: err.message }; }
+});
 ipcMain.on('renderer-ready', () => { rendererReady = true; const l = pendingFiles; pendingFiles = []; sendFiles(l); });
 ipcMain.handle('register-file-type', () => registerFileType(true));
 let uiLang = 'ro'; ipcMain.on('set-lang', (e, l) => { uiLang = l === 'en' ? 'en' : 'ro'; });

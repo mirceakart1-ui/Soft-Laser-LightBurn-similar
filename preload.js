@@ -5,6 +5,9 @@ contextBridge.exposeInMainWorld('electronFiles', {
   ready: () => ipcRenderer.send('renderer-ready'),
   registerType: () => ipcRenderer.invoke('register-file-type'),
   setLang: l => ipcRenderer.send('set-lang', l),
+  writeFile: (p, data) => ipcRenderer.invoke('file-write', p, data),
+  saveDialog: (name, en) => ipcRenderer.invoke('file-save-dialog', name, en),
+  openDialog: en => ipcRenderer.invoke('file-open-dialog', en),
   onCloseRequest: cb => ipcRenderer.on('close-request', () => cb()),
   forceClose: () => ipcRenderer.send('force-close'),
 });
