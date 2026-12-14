@@ -43,7 +43,7 @@
   const MENUS = {
     file: [['Proiect nou', 'Ctrl+N', 'new'], ['Deschide proiect…', 'Ctrl+O', 'open'], ['Salvează proiect', 'Ctrl+S', 'save'], ['Salvează ca…', 'Ctrl+Shift+S', 'saveAs'], '-',
       ['Importă (SVG, DXF, imagini)…', 'Ctrl+I', 'import'], ['Exportă SVG…', '', 'exportSvg'], ['Salvează G-code…', '', 'saveGcode'], ['Rulează fișier G-code…', '', 'runFile'], '-',
-      ['Setări dispozitiv…', '', 'device'], ['Setări optimizare…', '', 'optimize'], '-', ['Asociază fișierele .bcs cu BurnCraft Studio', '', 'assoc']],
+      ['Setări dispozitiv…', '', 'device'], ['Setări optimizare…', '', 'optimize'], '-', ['Asociază fișierele .bcs cu BurnCraft Studio', '', 'assoc'], ['Deschide DXF / SVG direct cu BurnCraft Studio…', '', 'defaultApps']],
     edit: [['Anulează', 'Ctrl+Z', 'undo'], ['Refă', 'Ctrl+Y', 'redo'], '-', ['Decupează', 'Ctrl+X', 'cut'], ['Copiază', 'Ctrl+C', 'copy'], ['Lipește', 'Ctrl+V', 'paste'],
       ['Lipește pe loc', 'Alt+V', 'pasteInPlace'], ['Duplică', 'Ctrl+D', 'duplicate'], ['Șterge', 'Del', 'delete'], '-', ['Selectează tot', 'Ctrl+A', 'selectAll'],
       ['Inversează selecția', 'Ctrl+Shift+I', 'invertSel'], ['Selectează tot de pe stratul curent', '', 'selLayer'], ['Selectează formele din interior', '', 'selInside'], ['Selectează formele mai mici', '', 'selSmaller'], '-', ['Șterge duplicatele', 'Alt+D', 'delDup'],
@@ -103,6 +103,7 @@
     selInside: LC.selectInside, selSmaller: LC.selectSmaller, delDup: LC.deleteDuplicates, mirrorLine: LC.mirrorAcrossLine, twoPoint: LC.startTwoPoint,
     dockL: () => LC.dock('left'), dockR: () => LC.dock('right'), dockU: () => LC.dock('up'), dockD: () => LC.dock('down'), qr: qrDialog,
     nest: async () => { const g = parseFloat(await ui.promptAsk('Spațiu între piese (mm):', '2')); if (!isNaN(g)) LC.nest(Math.max(0, g)); },
+    defaultApps: () => askDefaultApps(true),
     assoc: async () => { if (!window.electronFiles) return LC.toast('Disponibil doar în aplicația Windows'); const r = await window.electronFiles.registerType(); LC.toast(r === 'ok' ? 'Gata: fișierele .bcs se deschid acum cu dublu clic în BurnCraft Studio' : r === 'doar Windows' ? 'Asocierea funcționează doar pe Windows' : 'Nu am putut înregistra asocierea', 5000); },
     toBitmap: () => LC.toBitmap(), lock: () => LC.lockSel(true), unlock: () => LC.lockSel(false),
     group: LC.group, ungroup: LC.ungroup, mirrorH: () => LC.mirror('h'), mirrorV: () => LC.mirror('v'), rotR: () => LC.rotateSel(-90), rotL: () => LC.rotateSel(90),
@@ -117,7 +118,7 @@
     toggleSnap: () => { S.snap = !S.snap; $('snapChk').checked = S.snap; LC.save('snap', S.snap); },
     shortcuts: shortcutsDialog, about: () => modal(`<div style="text-align:center"><img src="logo.png" style="width:150px;background:#fff;border-radius:18px;padding:10px"></div><h2 style="text-align:center">BurnCraft Studio ${ui.VERSION}</h2><p>Program de proiectare și control pentru lasere cu GRBL (iKier K1 Pro, Sculpfun iCube și altele).</p><p class="muted">Realizat pentru Palatul Copiilor Timișoara.</p><div class="actions"><button data-close>OK</button></div>`),
   };
-  ui.VERSION = '3.7';
+  ui.VERSION = '3.7.1';
   ui.MENUS = MENUS; ui.CMD = CMD; ui.run = c => run(c); ui.closeMenu = () => closeMenu();
   async function pasteSmart() {
     try {
@@ -135,7 +136,7 @@
   }
   function run(c) { if (c.startsWith('lang:')) { const l = c.slice(5); if (l !== window.LC_LANG) { LC.save('lang', l); location.reload(); } return; } if (c.startsWith('tab:')) return showTab(c.slice(4)); if (c.startsWith('ltab:')) return showLTab(c.slice(5)); if (c.startsWith('tool:')) { LC.setTool(c.slice(5)); return; } const f = CMD[c]; if (f) f(); }
   ui.run = run;
-  function zoom(k) { const r = $('cv').getBoundingClientRect(); const cx = r.width / 2, cy = r.height / 2, p = LC.s2w(cx, cy); S.view.scale *= k; S.view.ox = cx - p[0] * S.view.scale; S.view.oy = cy + p[1] * S.view.scale; LC.draw(); }
+  function zoom(k) { k = Math.pow(k, (S.zoomSpeed || 5) / 5); const r = $('cv').getBoundingClientRect(); const cx = r.width / 2, cy = r.height / 2, p = LC.s2w(cx, cy); S.view.scale *= k; S.view.ox = cx - p[0] * S.view.scale; S.view.oy = cy + p[1] * S.view.scale; LC.draw(); }
   document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => run(b.dataset.cmd));
   document.querySelectorAll('[data-tool]').forEach(b => { b.onclick = () => { LC.setTool(b.dataset.tool); }; });
   // buton unic pentru forme + meniu cu dublu clic
@@ -683,6 +684,20 @@
   });
   ui.confirmAsk = (title, text, okLabel = 'OK', danger = false) => ui.ask({ title, text, icon: danger ? 'warn' : 'q', buttons: [{ label: 'Renunță', value: false, cancel: true }, { label: okLabel, value: true, accent: !danger, danger }] });
   ui.promptAsk = (title, def = '') => ui.ask({ title, icon: 'q', input: def, buttons: [{ label: 'Renunță', value: false, cancel: true }, { label: 'OK', value: true, accent: true }] });
+
+  // ---------------- recomandare: DXF / SVG / G-code să se deschidă direct cu programul ----------------
+  async function askDefaultApps(fromMenu) {
+    const EF = window.electronFiles; if (!EF || !EF.openDefaultApps) { if (fromMenu) LC.toast('Disponibil doar în aplicația Windows'); return; }
+    if (EF.registerType) await EF.registerType();
+    const r = await ui.ask({ title: 'Deschizi desenele DXF și SVG direct cu BurnCraft Studio?', icon: 'q',
+      text: 'BurnCraft Studio apare deja recomandat când dai dublu clic pe un fișier .dxf, .svg sau .gcode. Ca să se deschidă mereu direct, alege BurnCraft Studio în Setările Windows (Windows nu lasă programele să se facă singure implicite): se deschide pagina, apeși pe .dxf, apoi pe .svg, și alegi BurnCraft Studio.',
+      buttons: [{ label: fromMenu ? 'Renunță' : 'Nu acum', value: false, cancel: true }, { label: 'Deschide Setările', value: true, accent: true }] });
+    LC.save('defaultAppsAsked', true);
+    if (r) { const ok = await EF.openDefaultApps(); if (!ok) LC.toast('Nu am putut deschide Setările – caută „Aplicații implicite” în Start', 6000); }
+  }
+  ui.askDefaultApps = askDefaultApps;
+  // la prima pornire (o singură dată) întrebăm, după ce se încarcă programul
+  setTimeout(() => { const EF = window.electronFiles; if (EF && EF.platform === 'win32' && !LC.store('defaultAppsAsked', false) && !document.getElementById('askBox')) askDefaultApps(false); }, 2500);
 
   // ---------------- fișiere ----------------
   async function importFiles(files) {

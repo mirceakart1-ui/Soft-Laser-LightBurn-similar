@@ -1,5 +1,5 @@
 // BurnCraft Studio — proces principal Electron
-const { app, BrowserWindow, ipcMain, Menu, dialog } = require('electron');
+const { shell, app, BrowserWindow, ipcMain, Menu, dialog } = require('electron');
 const path = require('path');
 // setările și presetările rămân în folderul vechi (de pe vremea numelui LaserCerc)
 try { app.setPath('userData', path.join(app.getPath('appData'), 'LaserCerc')); } catch (e) { }
@@ -34,11 +34,22 @@ function registerFileType(force) {
     [base + 'BurnCraft.Proiect\\shell\\open\\command', '/ve', '/d', `"${exe}" "%1"`],
     [base + 'Applications\\' + path.basename(exe) + '\\shell\\open\\command', '/ve', '/d', `"${exe}" "%1"`],
   ];
+  // DXF / SVG / G-code: BurnCraft Studio apare recomandat la „Deschide cu” și în Setări → Aplicații implicite
+  const appIco = fs.existsSync(path.join(path.dirname(exe), 'burncraft.ico')) ? `"${path.join(path.dirname(exe), 'burncraft.ico')}"` : `"${exe}",0`;
+  for (const [pid, desc, exts] of [['BurnCraft.DXF', 'Desen DXF', ['.dxf']], ['BurnCraft.SVG', 'Desen SVG', ['.svg']], ['BurnCraft.GCode', 'Fișier G-code pentru laser', ['.gcode', '.nc', '.ngc']]]) {
+    cmds.push([base + pid, '/ve', '/d', desc], [base + pid + '\\DefaultIcon', '/ve', '/d', appIco], [base + pid + '\\shell\\open\\command', '/ve', '/d', `"${exe}" "%1"`],
+      [base + pid + '\\Application', '/v', 'ApplicationName', 'BurnCraft Studio']);
+    for (const x of exts) cmds.push([base + x + '\\OpenWithProgids', '/v', pid, ''], ['HKCU\\Software\\BurnCraft Studio\\Capabilities\\FileAssociations', '/v', x, pid]);
+  }
+  cmds.push(['HKCU\\Software\\BurnCraft Studio\\Capabilities\\FileAssociations', '/v', '.bcs', 'BurnCraft.Proiect'],
+    ['HKCU\\Software\\BurnCraft Studio\\Capabilities', '/v', 'ApplicationName', 'BurnCraft Studio'],
+    ['HKCU\\Software\\BurnCraft Studio\\Capabilities', '/v', 'ApplicationDescription', 'Program de gravură și tăiere laser (GRBL)'],
+    ['HKCU\\Software\\RegisteredApplications', '/v', 'BurnCraft Studio', 'Software\\BurnCraft Studio\\Capabilities']);
   return new Promise(res => {
     const marker = path.join(app.getPath('userData'), 'asociere.txt');
     try { if (!force && fs.readFileSync(marker, 'utf8') === exe) return res('deja asociat'); } catch (e) {}
     let left = cmds.length, ok = true;
-    cmds.forEach(c => execFile('reg', ['add', c[0], c[1], c[2], c[3], '/f'], err => { if (err) ok = false; if (--left === 0) {
+    cmds.forEach(c => execFile('reg', c[1] === '/ve' ? ['add', c[0], '/ve', '/d', c[3], '/f'] : ['add', c[0], '/v', c[2], '/d', c[3], '/f'], err => { if (err) ok = false; if (--left === 0) {
       if (ok) { try { fs.writeFileSync(marker, exe); } catch (e) {} execFile('ie4uinit.exe', ['-show'], () => {}); }
       res(ok ? 'ok' : 'eroare'); } }));
   });
@@ -59,6 +70,8 @@ ipcMain.handle('file-open-dialog', async (e, en) => {
 });
 ipcMain.on('renderer-ready', () => { rendererReady = true; const l = pendingFiles; pendingFiles = []; sendFiles(l); });
 ipcMain.handle('register-file-type', () => registerFileType(true));
+// deschide Setări → Aplicații implicite direct la BurnCraft Studio (Windows nu lasă programele să se facă singure implicite)
+ipcMain.handle('open-default-apps', async () => { try { await shell.openExternal('ms-settings:defaultapps?registeredAppUser=BurnCraft%20Studio'); return true; } catch (e) { try { await shell.openExternal('ms-settings:defaultapps'); return true; } catch (e2) { return false; } } });
 let uiLang = 'ro'; ipcMain.on('set-lang', (e, l) => { uiLang = l === 'en' ? 'en' : 'ro'; });
 
 let win = null;

@@ -30,6 +30,8 @@
     root.querySelectorAll('.cr[data-k]').forEach(r => r.onclick = () => { const k = r.dataset.k; hidden.has(k) ? hidden.delete(k) : hidden.add(k); apply(); rerender(); });
     root.querySelectorAll('.cr[data-bar]').forEach(r => r.onclick = () => { const k = r.dataset.bar; hiddenBars.has(k) ? hiddenBars.delete(k) : hiddenBars.add(k); apply(); rerender(); });
     root.querySelectorAll('[data-all]').forEach(b => b.onclick = () => { const bar = b.dataset.all; const ks = buttons(bar).flat().map(keyOf); const allOn = ks.every(k => !hidden.has(k)); ks.forEach(k => allOn ? hidden.add(k) : hidden.delete(k)); apply(); rerender(); });
+    const zr = root.querySelector('#vmZoom'); if (zr) zr.oninput = () => { LC.S.zoomSpeed = +zr.value; LC.save('zoomSpeed', LC.S.zoomSpeed); root.querySelector('#vmZoomV').textContent = zr.value; };
+    root.querySelectorAll('.cr[data-zinv]').forEach(r => r.onclick = () => { LC.S.zoomInvert = !LC.S.zoomInvert; LC.save('zoomInvert', LC.S.zoomInvert); rerender(); });
     root.querySelectorAll('.cr[data-low]').forEach(r => r.onclick = () => { setLow(!LC.S.lowPower); rerender(); });
     root.querySelectorAll('[data-showall]').forEach(b => b.onclick = () => { hidden.clear(); hiddenBars.clear(); apply(); rerender(); });
   }
@@ -40,6 +42,9 @@
         ${BARS.map(([id, n]) => `<div class="cr" data-bar="${id}">${chk(!hiddenBars.has(id))}<span class="cn">${n}</span></div>`).join('')}
         <div class="vmh">Performanță</div>
         <div class="cr" data-low="1">${chk(!!LC.S.lowPower)}<span class="cn">Mod ușor – pentru calculatoare slabe</span><span class="ck">fără animații, desen 1:1</span></div>
+        <div class="vmh">Zoom cu rotița</div>
+        <div class="cr zr"><span class="cn">Viteză</span><span class="ck">lent</span><input type="range" id="vmZoom" min="1" max="10" step="1" value="${LC.S.zoomSpeed || 5}"><span class="ck">rapid</span><b id="vmZoomV">${LC.S.zoomSpeed || 5}</b></div>
+        <div class="cr" data-zinv="1">${chk(!!LC.S.zoomInvert)}<span class="cn">Inversează direcția rotiței</span></div>
         <div class="vmh">Butoanele din bara de sus <button class="lnk" data-all="toolbar">toate / niciunul</button></div><div class="vmcol">${rowsFor('toolbar')}</div>
         <div class="vmh">Uneltele din stânga <button class="lnk" data-all="tools">toate / niciunul</button></div><div class="vmcol">${rowsFor('tools')}</div>
         <div class="vmf"><button data-showall>Arată tot</button><button id="vmReset">Aranjarea inițială</button></div></div>`;
@@ -74,5 +79,6 @@
   if (savedLow === null) { const weak = (navigator.hardwareConcurrency || 4) <= 2 || (navigator.deviceMemory && navigator.deviceMemory <= 4);
     if (weak) { setLow(true, true); setTimeout(() => LC.toast('Calculatorul pare mai slab: am pornit „Mod ușor” (îl schimbi din Vizualizare)', 6000), 1500); } }
   else if (savedLow) setLow(true, true);
+  LC.S.zoomSpeed = LC.store('zoomSpeed', 5); LC.S.zoomInvert = LC.store('zoomInvert', false);
   apply();
 })();

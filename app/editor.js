@@ -702,7 +702,9 @@ const LC = window.LC = {};
   cv.addEventListener('wheel', e => {
     e.preventDefault();
     const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, p = s2w(mx, my);
-    const k = Math.pow(1.0015, -e.deltaY); S.view.scale = Math.max(0.1, Math.min(120, S.view.scale * k));
+    // viteza zoom-ului (Vizualizare → Zoom): 1 = foarte lent … 10 = foarte rapid; 5 = normal
+    const sp = (S.zoomSpeed || 5) / 5, dy = Math.max(-300, Math.min(300, e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY)) * (S.zoomInvert ? -1 : 1);
+    const k = Math.pow(1.0015, -dy * sp); S.view.scale = Math.max(0.1, Math.min(120, S.view.scale * k));
     S.view.ox = mx - p[0] * S.view.scale; S.view.oy = my + p[1] * S.view.scale; LC.draw();
   }, { passive: false });
   cv.addEventListener('dblclick', e => {

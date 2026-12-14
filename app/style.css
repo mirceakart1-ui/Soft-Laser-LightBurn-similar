@@ -374,3 +374,5 @@ body.lowPower #tip .pb i { animation: tipBar 2s linear forwards !important; }
 #numbar > .tgroup:has(> button[data-cmd]), #numbar > .tgroup:has(> button[data-tool]) { gap: 1px; }
 #toolbar:has(> .tgroup[data-g^="numbar"]) { height: auto !important; min-height: 38px; padding-top: 4px; padding-bottom: 4px; align-items: center; }
 #toolbar > .tgroup[data-g^="numbar"] { gap: 8px; padding: 0 4px; }
+
+.cr.zr { cursor: default; } .cr.zr:hover { background: transparent; } .cr.zr input[type=range] { flex: 1; accent-color: var(--accent); min-width: 120px; } .cr.zr b { width: 18px; text-align: right; color: #4fc3f7; }

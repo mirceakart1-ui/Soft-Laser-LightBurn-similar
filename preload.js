@@ -4,6 +4,8 @@ contextBridge.exposeInMainWorld('electronFiles', {
   onOpenFile: cb => ipcRenderer.on('open-file', (e, f) => cb(f)),
   ready: () => ipcRenderer.send('renderer-ready'),
   registerType: () => ipcRenderer.invoke('register-file-type'),
+  openDefaultApps: () => ipcRenderer.invoke('open-default-apps'),
+  platform: process.platform,
   setLang: l => ipcRenderer.send('set-lang', l),
   writeFile: (p, data) => ipcRenderer.invoke('file-write', p, data),
   saveDialog: (name, en) => ipcRenderer.invoke('file-save-dialog', name, en),
