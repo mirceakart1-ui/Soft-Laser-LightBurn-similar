@@ -9,7 +9,7 @@ Funcționează cu lasere cu firmware **GRBL** conectate prin USB (testat pentru 
 ## Ce poate face
 
 - **Desen:** linii, forme (dreptunghi, rotunjit, elipsă, triunghi, poligon, stea), text cu fonturile din Windows (îngroșat, înclinat, pe arc de cerc), editare pe noduri, foarfecă (trim), offset, sudare / scădere / intersecție, rotunjire și teșire colțuri, multiplicare în grilă și circulară, cod QR.
-- **Import:** SVG (fiecare culoare pe alt strat), DXF, imagini (PNG, JPG, BMP), Image Trace (imagine → contur).
+- **Import:** SVG (fiecare culoare pe alt strat), DXF (păstrează straturile cu numele lor, liniile ca obiecte separate, blocurile și dimensiunile reale în mm/inch), imagini (PNG, JPG, BMP), Image Trace (imagine → contur).
 - **Laser:** straturi cu viteză / putere / treceri, linie și umplere, gravare imagini cu dithering, previzualizare traseu și timp, cadru, test de material cu previzualizare, conectare USB, deplasare (jog), Home, pauză / stop, ajustare viteză și putere din mers.
 - **Interfață:** în stilul LightBurn, cu explicații animate pentru fiecare buton (ținând mouse-ul pe el), bare mutabile și insule plutitoare, meniu Vizualizare pentru ascuns butoane, „Mod ușor” pentru calculatoare slabe.
 - **Limbă:** română sau engleză (meniul Limbă / Language).
@@ -17,7 +17,7 @@ Funcționează cu lasere cu firmware **GRBL** conectate prin USB (testat pentru 
 
 ## Instalare (pentru copii)
 
-1. Descarcă instalatorul: **[BurnCraft-Studio-Instalare-3.6.3.exe](https://github.com/mirceakart1-ui/Soft-Laser-LightBurn-similar/raw/main/instalare/BurnCraft-Studio-Instalare-3.6.3.exe)**
+1. Descarcă instalatorul: **[BurnCraft-Studio-Instalare-3.7.0.exe](https://github.com/mirceakart1-ui/Soft-Laser-LightBurn-similar/raw/main/instalare/BurnCraft-Studio-Instalare-3.7.0.exe)**
 2. Dă dublu clic pe el – se instalează singur, cu iconiță pe Desktop.
 3. Ghidul pas cu pas: [`docs/Cum instalezi BurnCraft Studio.pdf`](docs/Cum%20instalezi%20BurnCraft%20Studio.pdf)
 

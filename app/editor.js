@@ -137,6 +137,29 @@ const LC = window.LC = {};
     for (const it of items) { layers.add(it.l); const o = Object.assign({ type: 'vector', layer: it.l, paths: Geo.xfPaths(it.ps, T) }, extra); if (g) o.group = g; ids.push(LC.addObj(o, false).id); }
     S.sel = ids; return [...layers];
   };
+  // Import DXF: dimensiuni reale (mm), fiecare linie e un obiect, fiecare strat din DXF devine un strat separat cu numele lui
+  LC.placeDXF = (paths, extra = {}) => {
+    const b = Geo.bboxPaths(paths); if (!b) return { layers: [], moved: false, big: false };
+    const m = S.machine, w = b[2] - b[0], h = b[3] - b[1];
+    const fits = b[0] >= -1e-6 && b[1] >= -1e-6 && b[2] <= m.w + 1e-6 && b[3] <= m.h + 1e-6;
+    const T = fits ? M.tr(0, 0) : M.tr(m.w / 2 - (b[0] + b[2]) / 2, m.h / 2 - (b[1] + b[3]) / 2);
+    const info = paths.dxf || { layers: {} };
+    const usedNames = [...new Set(paths.map(p => p.ln || '0'))];
+    const byLayerName = usedNames.length > 1;     // mai multe straturi în DXF → le păstrăm; altfel împărțim după culoare
+    const map = new Map(), taken = new Set();
+    const pick = col => { const [r, g, bb] = parseCol(col); let best = -1, bd = Infinity;
+      for (let i = 0; i < 30; i++) { if (taken.has(i)) continue; const [R, G, B] = hexRgb(PALETTE[i]); const d = (r - R) ** 2 * 0.3 + (g - G) ** 2 * 0.59 + (bb - B) ** 2 * 0.11; if (d < bd) { bd = d; best = i; } }
+      return best < 0 ? LC.colorToLayer(col) : best; };
+    if (byLayerName) usedNames.forEach(n => { const col = (info.layers[n] && info.layers[n].color) || paths.find(p => (p.ln || '0') === n).c; const idx = pick(col); taken.add(idx); map.set(n, idx); const L = LC.layer(idx); L.name = n; });
+    const byEl = new Map();
+    paths.forEach((p, i) => { const k = p.e ?? i; if (!byEl.has(k)) byEl.set(k, { l: byLayerName ? map.get(p.ln || '0') : LC.colorToLayer(p.c), ps: [] }); byEl.get(k).ps.push({ closed: p.closed, pts: p.pts }); });
+    let items = [...byEl.values()];
+    if (items.length > 3000) { const m2 = new Map(); items.forEach(it => { if (!m2.has(it.l)) m2.set(it.l, { l: it.l, ps: [] }); m2.get(it.l).ps.push(...it.ps); }); items = [...m2.values()]; }
+    const g = items.length > 1 ? S.nextGroup++ : undefined; const ids = [], layers = new Set();
+    for (const it of items) { layers.add(it.l); const o = Object.assign({ type: 'vector', layer: it.l, paths: Geo.xfPaths(it.ps, T) }, extra); if (g) o.group = g; ids.push(LC.addObj(o, false).id); }
+    S.sel = ids;
+    return { layers: [...layers], names: byLayerName ? usedNames : null, moved: !fits, big: w > m.w || h > m.h, w, h, objects: items.length, info };
+  };
   LC.addImage = async (dataURL, name) => {
     const img = await Importers.loadImage(dataURL);
     const imgId = 'img' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);

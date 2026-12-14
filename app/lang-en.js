@@ -426,6 +426,13 @@ const LANG_EN = {
 'Deschizi „': 'Open “',
 'Deschizi alt proiect?': 'Open another project?',
 'Nu am putut salva: ': 'Could not save: ',
+'obiecte': 'objects',
+'obiect': 'object',
+'straturi:': 'layers:',
+'⚠ mai mare decât zona de lucru': '⚠ larger than the work area',
+'mutat în centrul zonei': 'moved to the center of the area',
+'elemente de pe straturi oprite nu au fost importate': 'items on turned-off layers were not imported',
+'texte DXF ignorate (transformă-le în contur în CAD)': 'DXF texts ignored (convert them to outlines in CAD)',
 // meniuri și bare
 'Fișier': 'File', 'Editare': 'Edit', 'Unelte': 'Tools', 'Aranjare': 'Arrange', 'Unelte laser': 'Laser tools', 'Vizualizare': 'View', 'Fereastră': 'Window', 'Limbă': 'Language', 'Ajutor': 'Help',
 'Nou': 'New', 'Proiect nou': 'New project', 'Deschide': 'Open', 'Salvează proiectul ca…': 'Save project as…', 'Selectează': 'Select', 'Linii': 'Line', 'Linie': 'Line', 'Text': 'Text', 'Noduri': 'Nodes', 'Foarfecă': 'Scissors', 'Poziționare': 'Position', 'Offset': 'Offset', 'Scade': 'Subtract',

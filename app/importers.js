@@ -54,87 +54,117 @@ const Importers = (() => {
     return Geo.clean(Geo.flipYPaths(paths));
   }
 
-  // ---- DXF (LINE, LWPOLYLINE, POLYLINE, CIRCLE, ARC, ELLIPSE, SPLINE) ----
+  // ---- DXF (LINE, LWPOLYLINE, POLYLINE, CIRCLE, ARC, ELLIPSE, SPLINE, POINT, SOLID, INSERT/blocuri) ----
+  // Păstrează fiecare linie ca obiect separat, straturile (layer-ele) din DXF cu numele și culoarea lor și dimensiunile reale.
   function importDXF(text) {
     const lines = text.split(/\r?\n/);
     const pairs = [];
     for (let i = 0; i + 1 < lines.length; i += 2) pairs.push([parseInt(lines[i].trim(), 10), lines[i + 1].trim()]);
-    let i = 0; while (i < pairs.length && !(pairs[i][0] === 2 && pairs[i][1] === 'ENTITIES')) i++;
-    const ents = []; let cur = null;
-    for (; i < pairs.length; i++) {
-      const [c, v] = pairs[i];
-      if (c === 0) { if (cur) ents.push(cur); if (v === 'ENDSEC') { cur = null; break; } cur = { type: v, g: [] }; }
-      else if (cur) cur.g.push([c, v]);
+    // secțiunile fișierului
+    const sections = {};
+    for (let i = 0; i < pairs.length; i++) {
+      if (pairs[i][0] === 0 && pairs[i][1] === 'SECTION' && pairs[i + 1] && pairs[i + 1][0] === 2) {
+        const name = pairs[i + 1][1]; let j = i + 2; const body = [];
+        while (j < pairs.length && !(pairs[j][0] === 0 && pairs[j][1] === 'ENDSEC')) body.push(pairs[j++]);
+        sections[name] = body; i = j;
+      }
     }
-    if (cur) ents.push(cur);
-    const paths = [];
-    const get = (e, code) => { const f = e.g.find(p => p[0] === code); return f ? parseFloat(f[1]) : 0; };
-    const arcPts = (cx, cy, r, a0, a1) => {
-      if (a1 < a0) a1 += 360;
-      const n = Math.max(8, Math.ceil((a1 - a0) / 360 * Math.max(24, r * 6)));
-      const pts = []; for (let k = 0; k <= n; k++) { const a = (a0 + (a1 - a0) * k / n) * Math.PI / 180; pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); }
-      return pts;
-    };
+    const toEnts = body => { const ents = []; let cur = null; for (const [c, v] of body || []) { if (c === 0) { if (cur) ents.push(cur); cur = { type: v, g: [] }; } else if (cur) cur.g.push([c, v]); } if (cur) ents.push(cur); return ents; };
+    const get = (e, code, def = 0) => { const f = e.g.find(p => p[0] === code); return f ? parseFloat(f[1]) : def; };
+    const gets = (e, code, def = '') => { const f = e.g.find(p => p[0] === code); return f ? f[1] : def; };
+    // unități ($INSUNITS): 1 inch, 2 picioare, 4 mm, 5 cm, 6 m; 0 = nedefinit (considerăm mm)
+    let unit = 1; { const h = sections.HEADER || []; for (let i = 0; i < h.length; i++) if (h[i][0] === 9 && h[i][1] === '$INSUNITS' && h[i + 1]) { unit = { 1: 25.4, 2: 304.8, 4: 1, 5: 10, 6: 1000, 8: 0.0000254, 9: 0.0254, 10: 914.4, 14: 100 }[parseInt(h[i + 1][1], 10)] || 1; } }
+    const ACI = { 1: '#ff0000', 2: '#ffff00', 3: '#00ff00', 4: '#00ffff', 5: '#0000ff', 6: '#ff00ff', 7: '#000000', 8: '#808080', 9: '#c0c0c0', 10: '#ff0000', 30: '#ff7f00', 40: '#ffbf00', 50: '#ffff00', 90: '#00ff00', 130: '#00ffff', 150: '#0080ff', 170: '#0000ff', 210: '#ff00ff', 250: '#333333', 251: '#505050', 252: '#696969', 253: '#828282', 254: '#bebebe', 255: '#ffffff' };
+    const hsl2hex = h => { const f = n => { const k = (n + h / 30) % 12, a = 0.5 * Math.min(0.5, 0.5); const v = 0.5 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return Math.round(v * 255).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); };
+    const aci = n => ACI[n] || (n >= 10 && n < 250 ? hsl2hex(((Math.floor(n / 10) - 1) * 15) % 360) : '#000000');
+    // tabelul de straturi: nume, culoare, oprit / înghețat
+    const layerInfo = {};
+    toEnts(sections.TABLES).filter(e => e.type === 'LAYER').forEach(e => { const name = gets(e, 2, '0'), col = get(e, 62, 7), tc = e.g.find(p => p[0] === 420);
+      layerInfo[name] = { color: tc ? '#' + (+tc[1]).toString(16).padStart(6, '0') : aci(Math.abs(col)), off: col < 0 || (get(e, 70) & 1) === 1 }; });
+    // blocuri (folosite de INSERT)
+    const blocks = {}; { let cur = null; for (const e of toEnts(sections.BLOCKS)) { if (e.type === 'BLOCK') { cur = { name: gets(e, 2), bx: get(e, 10), by: get(e, 20), ents: [] }; blocks[cur.name] = cur; } else if (e.type === 'ENDBLK') cur = null; else if (cur) cur.ents.push(e); } }
+    const arcPts = (cx, cy, r, a0, a1) => { if (a1 < a0) a1 += 360; const n = Math.max(8, Math.ceil((a1 - a0) / 360 * Math.max(24, r * 6))); const pts = []; for (let k = 0; k <= n; k++) { const a = (a0 + (a1 - a0) * k / n) * Math.PI / 180; pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } return pts; };
     const bulgeSeg = (p0, p1, b, out) => {
       if (!b) { out.push(p1); return; }
-      const th = 4 * Math.atan(b), d = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
-      if (d < 1e-9) return;
-      const r = d / (2 * Math.sin(th / 2));
-      const mx = (p0[0] + p1[0]) / 2, my = (p0[1] + p1[1]) / 2;
+      const th = 4 * Math.atan(b), d = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]); if (d < 1e-9) return;
+      const r = d / (2 * Math.sin(th / 2)), mx = (p0[0] + p1[0]) / 2, my = (p0[1] + p1[1]) / 2;
       const h = Math.sqrt(Math.max(0, r * r - d * d / 4)) * (Math.abs(th) > Math.PI ? -1 : 1) * Math.sign(b);
-      const ux = -(p1[1] - p0[1]) / d, uy = (p1[0] - p0[0]) / d;
-      const cx = mx + ux * h, cy = my + uy * h;
-      const a0 = Math.atan2(p0[1] - cy, p0[0] - cx);
+      const ux = -(p1[1] - p0[1]) / d, uy = (p1[0] - p0[0]) / d, cx = mx + ux * h, cy = my + uy * h, a0 = Math.atan2(p0[1] - cy, p0[0] - cx);
       const n = Math.max(4, Math.ceil(Math.abs(th) * Math.abs(r) * 3));
       for (let k = 1; k <= n; k++) { const a = a0 + th * k / n; out.push([cx + Math.abs(r) * Math.cos(a), cy + Math.abs(r) * Math.sin(a)]); }
     };
-    const ACI = { 1: '#ff0000', 2: '#ffff00', 3: '#00ff00', 4: '#00ffff', 5: '#0000ff', 6: '#ff00ff', 7: '#000000', 8: '#808080', 9: '#c0c0c0' };
-    for (let k = 0; k < ents.length; k++) {
-      const e = ents[k]; const n0 = paths.length;
-      const tc = e.g.find(p => p[0] === 420), ac = e.g.find(p => p[0] === 62);
-      const ecol = tc ? '#' + (+tc[1]).toString(16).padStart(6, '0') : ac && ACI[Math.abs(+ac[1])] ? ACI[Math.abs(+ac[1])] : '#000000';
-      e.__col = ecol; e.__n0 = n0;
-      if (e.type === 'LINE') paths.push({ closed: false, pts: [[get(e, 10), get(e, 20)], [get(e, 11), get(e, 21)]] });
-      else if (e.type === 'CIRCLE') paths.push({ closed: true, pts: Geo.ellipsePts(get(e, 10), get(e, 20), get(e, 40), get(e, 40), Math.max(24, Math.min(240, Math.ceil(get(e, 40) * 6)))) });
-      else if (e.type === 'ARC') paths.push({ closed: false, pts: arcPts(get(e, 10), get(e, 20), get(e, 40), get(e, 50), get(e, 51)) });
-      else if (e.type === 'LWPOLYLINE') {
-        const closed = (get(e, 70) & 1) === 1; const vs = [];
-        for (const [c, v] of e.g) { if (c === 10) vs.push({ x: parseFloat(v), y: 0, b: 0 }); else if (c === 20 && vs.length) vs[vs.length - 1].y = parseFloat(v); else if (c === 42 && vs.length) vs[vs.length - 1].b = parseFloat(v); }
-        if (vs.length < 2) continue;
-        const pts = [[vs[0].x, vs[0].y]];
-        for (let j = 1; j < vs.length; j++) bulgeSeg([vs[j - 1].x, vs[j - 1].y], [vs[j].x, vs[j].y], vs[j - 1].b, pts);
-        if (closed) bulgeSeg([vs[vs.length - 1].x, vs[vs.length - 1].y], [vs[0].x, vs[0].y], vs[vs.length - 1].b, pts);
-        paths.push({ closed, pts });
-      } else if (e.type === 'POLYLINE') {
-        const closed = (get(e, 70) & 1) === 1; const vs = [];
-        while (k + 1 < ents.length && ents[k + 1].type === 'VERTEX') { k++; vs.push({ x: get(ents[k], 10), y: get(ents[k], 20), b: get(ents[k], 42) }); }
-        if (vs.length < 2) continue;
-        const pts = [[vs[0].x, vs[0].y]];
-        for (let j = 1; j < vs.length; j++) bulgeSeg([vs[j - 1].x, vs[j - 1].y], [vs[j].x, vs[j].y], vs[j - 1].b, pts);
-        if (closed) bulgeSeg([vs[vs.length - 1].x, vs[vs.length - 1].y], [vs[0].x, vs[0].y], vs[vs.length - 1].b, pts);
-        paths.push({ closed, pts });
-      } else if (e.type === 'ELLIPSE') {
-        const cx = get(e, 10), cy = get(e, 20), mx = get(e, 11), my = get(e, 21), ratio = get(e, 40) || 1;
-        let t0 = get(e, 41), t1 = e.g.some(p => p[0] === 42) ? get(e, 42) : Math.PI * 2; if (t1 <= t0) t1 += Math.PI * 2;
-        const R = Math.hypot(mx, my), ang = Math.atan2(my, mx), n = 96, pts = [];
-        for (let j = 0; j <= n; j++) { const t = t0 + (t1 - t0) * j / n; const x = R * Math.cos(t), y = R * ratio * Math.sin(t); pts.push([cx + x * Math.cos(ang) - y * Math.sin(ang), cy + x * Math.sin(ang) + y * Math.cos(ang)]); }
-        paths.push({ closed: Math.abs(t1 - t0 - Math.PI * 2) < 1e-6, pts });
-      } else if (e.type === 'SPLINE') {
-        // folosim punctele de potrivire dacă există, altfel poligonul de control (aproximare)
-        const fit = [], ctl = [];
-        for (let j = 0; j < e.g.length; j++) {
-          const [c, v] = e.g[j];
-          if (c === 11) fit.push([parseFloat(v), 0]); else if (c === 21 && fit.length) fit[fit.length - 1][1] = parseFloat(v);
-          if (c === 10) ctl.push([parseFloat(v), 0]); else if (c === 20 && ctl.length) ctl[ctl.length - 1][1] = parseFloat(v);
-        }
-        const pts = fit.length > 1 ? fit : ctl;
-        if (pts.length > 1) paths.push({ closed: (get(e, 70) & 1) === 1, pts });
+    const paths = []; let eid = 0, skippedOff = 0, skippedText = 0;
+    const xfPt = (m, p) => [m[0] * p[0] + m[2] * p[1] + m[4], m[1] * p[0] + m[3] * p[1] + m[5]];
+    const mul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
+    function walk(ents, m, parentLayer, parentCol, depth, groupId) {
+      for (let k = 0; k < ents.length; k++) {
+        const e = ents[k];
+        let ln = gets(e, 8, '0'); if (ln === '0' && parentLayer) ln = parentLayer;   // entitățile din bloc de pe stratul 0 iau stratul blocului
+        const L = layerInfo[ln] || { color: '#000000', off: false };
+        if (L.off) { skippedOff++; if (e.type === 'POLYLINE') while (k + 1 < ents.length && ents[k + 1].type !== 'SEQEND') k++; continue; }
+        const tc = e.g.find(p => p[0] === 420), ac = e.g.find(p => p[0] === 62);
+        let col = tc ? '#' + (+tc[1]).toString(16).padStart(6, '0') : ac && +ac[1] !== 256 && +ac[1] !== 0 ? aci(Math.abs(+ac[1])) : (ac && +ac[1] === 0 && parentCol) ? parentCol : L.color;
+        const id = groupId != null ? groupId : eid++;
+        const push = (closed, pts) => { if (pts.length < 1) return; paths.push({ closed, pts: pts.map(p => { const q = xfPt(m, p); return [q[0] * unit, q[1] * unit]; }), c: col, e: id, ln }); };
+        if (e.type === 'LINE') push(false, [[get(e, 10), get(e, 20)], [get(e, 11), get(e, 21)]]);
+        else if (e.type === 'CIRCLE') push(true, Geo.ellipsePts(get(e, 10), get(e, 20), get(e, 40), get(e, 40), Math.max(24, Math.min(240, Math.ceil(get(e, 40) * unit * 6)))));
+        else if (e.type === 'ARC') push(false, arcPts(get(e, 10), get(e, 20), get(e, 40), get(e, 50), get(e, 51)));
+        else if (e.type === 'POINT') { const x = get(e, 10), y = get(e, 20), d = 0.05 / unit; push(false, [[x - d, y], [x + d, y]]); }
+        else if (e.type === 'SOLID' || e.type === '3DFACE') { const P = [[get(e, 10), get(e, 20)], [get(e, 11), get(e, 21)], [get(e, 13, get(e, 12)), get(e, 23, get(e, 22))], [get(e, 12), get(e, 22)]]; push(true, P); }
+        else if (e.type === 'LWPOLYLINE') {
+          const closed = (get(e, 70) & 1) === 1; const vs = [];
+          for (const [c, v] of e.g) { if (c === 10) vs.push({ x: parseFloat(v), y: 0, b: 0 }); else if (c === 20 && vs.length) vs[vs.length - 1].y = parseFloat(v); else if (c === 42 && vs.length) vs[vs.length - 1].b = parseFloat(v); }
+          if (vs.length < 2) continue; const pts = [[vs[0].x, vs[0].y]];
+          for (let j = 1; j < vs.length; j++) bulgeSeg([vs[j - 1].x, vs[j - 1].y], [vs[j].x, vs[j].y], vs[j - 1].b, pts);
+          if (closed) bulgeSeg([vs[vs.length - 1].x, vs[vs.length - 1].y], [vs[0].x, vs[0].y], vs[vs.length - 1].b, pts);
+          push(closed, pts);
+        } else if (e.type === 'POLYLINE') {
+          const closed = (get(e, 70) & 1) === 1; const vs = [];
+          while (k + 1 < ents.length && ents[k + 1].type === 'VERTEX') { k++; vs.push({ x: get(ents[k], 10), y: get(ents[k], 20), b: get(ents[k], 42) }); }
+          if (k + 1 < ents.length && ents[k + 1].type === 'SEQEND') k++;
+          if (vs.length < 2) continue; const pts = [[vs[0].x, vs[0].y]];
+          for (let j = 1; j < vs.length; j++) bulgeSeg([vs[j - 1].x, vs[j - 1].y], [vs[j].x, vs[j].y], vs[j - 1].b, pts);
+          if (closed) bulgeSeg([vs[vs.length - 1].x, vs[vs.length - 1].y], [vs[0].x, vs[0].y], vs[vs.length - 1].b, pts);
+          push(closed, pts);
+        } else if (e.type === 'ELLIPSE') {
+          const cx = get(e, 10), cy = get(e, 20), mx = get(e, 11), my = get(e, 21), ratio = get(e, 40) || 1;
+          let t0 = get(e, 41), t1 = e.g.some(p => p[0] === 42) ? get(e, 42) : Math.PI * 2; if (t1 <= t0) t1 += Math.PI * 2;
+          const R = Math.hypot(mx, my), ang = Math.atan2(my, mx), n = 96, pts = [];
+          for (let j = 0; j <= n; j++) { const t = t0 + (t1 - t0) * j / n; const x = R * Math.cos(t), y = R * ratio * Math.sin(t); pts.push([cx + x * Math.cos(ang) - y * Math.sin(ang), cy + x * Math.sin(ang) + y * Math.cos(ang)]); }
+          push(Math.abs(t1 - t0 - Math.PI * 2) < 1e-6, pts);
+        } else if (e.type === 'SPLINE') {
+          const fit = [], ctl = [];
+          for (const [c, v] of e.g) { if (c === 11) fit.push([parseFloat(v), 0]); else if (c === 21 && fit.length) fit[fit.length - 1][1] = parseFloat(v); if (c === 10) ctl.push([parseFloat(v), 0]); else if (c === 20 && ctl.length) ctl[ctl.length - 1][1] = parseFloat(v); }
+          const deg = get(e, 71, 3);
+          let pts = fit.length > 1 ? fit : ctl;
+          // prin punctele de potrivire trece o curbă netedă (Catmull-Rom), nu o linie frântă
+          if (fit.length > 2) { const P = fit, o2 = [P[0]]; for (let j = 0; j < P.length - 1; j++) { const p0 = P[Math.max(0, j - 1)], p1 = P[j], p2 = P[j + 1], p3 = P[Math.min(P.length - 1, j + 2)];
+              for (let t = 1; t <= 12; t++) { const u = t / 12, u2 = u * u, u3 = u2 * u; o2.push([0, 1].map(d => 0.5 * (2 * p1[d] + (-p0[d] + p2[d]) * u + (2 * p0[d] - 5 * p1[d] + 4 * p2[d] - p3[d]) * u2 + (-p0[d] + 3 * p1[d] - 3 * p2[d] + p3[d]) * u3))); } }
+            pts = o2; }
+          // curbă B-spline din punctele de control (mai fidelă decât poligonul de control)
+          if (fit.length < 2 && ctl.length > deg) { const knots = e.g.filter(p => p[0] === 40).map(p => parseFloat(p[1]));
+            if (knots.length === ctl.length + deg + 1) { const out = [], t0 = knots[deg], t1 = knots[ctl.length], N = Math.max(24, ctl.length * 8);
+              const deBoor = t => { let s = deg; while (s < ctl.length - 1 && t >= knots[s + 1]) s++; const d = []; for (let j = 0; j <= deg; j++) d.push(ctl[j + s - deg].slice());
+                for (let r = 1; r <= deg; r++) for (let j = deg; j >= r; j--) { const i = j + s - deg, den = knots[i + deg - r + 1] - knots[i], a = den ? (t - knots[i]) / den : 0; d[j] = [(1 - a) * d[j - 1][0] + a * d[j][0], (1 - a) * d[j - 1][1] + a * d[j][1]]; } return d[deg]; };
+              for (let j = 0; j <= N; j++) out.push(deBoor(t0 + (t1 - t0) * j / N)); pts = out; } }
+          if (pts.length > 1) push((get(e, 70) & 1) === 1, pts);
+        } else if (e.type === 'INSERT' && depth < 8) {
+          const B = blocks[gets(e, 2)]; if (!B) continue;
+          const sx = get(e, 41, 1) || 1, sy = get(e, 42, 1) || 1, rot = get(e, 50) * Math.PI / 180, c = Math.cos(rot), sn = Math.sin(rot);
+          const cols = Math.max(1, get(e, 70, 1)), rows = Math.max(1, get(e, 71, 1)), dc = get(e, 44), dr = get(e, 45);
+          for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) {
+            const ins = [c, sn, -sn, c, get(e, 10) + (q * dc * c - r * dr * sn), get(e, 20) + (q * dc * sn + r * dr * c)];
+            const local = mul(ins, [sx, 0, 0, sy, -B.bx * sx, -B.by * sy]);
+            walk(B.ents, mul(m, local), ln, col, depth + 1, groupId != null ? groupId : eid++);
+          }
+        } else if (e.type === 'TEXT' || e.type === 'MTEXT') skippedText++;
       }
     }
-    // atașăm culoarea fiecărei entități la traseele create din ea
-    for (let k = 0; k < ents.length; k++) { const e = ents[k]; if (e.__n0 === undefined) continue; let n1 = paths.length; for (let j = k + 1; j < ents.length; j++) if (ents[j].__n0 !== undefined) { n1 = ents[j].__n0; break; } for (let q = e.__n0; q < n1; q++) { paths[q].c = e.__col; paths[q].e = k; } }
+    walk(toEnts(sections.ENTITIES), [1, 0, 0, 1, 0, 0], null, null, 0, null);
     if (!paths.length) throw new Error('Nu am găsit entități suportate în DXF');
-    return Geo.clean(paths);
+    const out = Geo.clean(paths);
+    out.dxf = { layers: layerInfo, unit, skippedOff, skippedText };
+    return out;
   }
 
   function loadImage(src) {

@@ -117,7 +117,7 @@
     toggleSnap: () => { S.snap = !S.snap; $('snapChk').checked = S.snap; LC.save('snap', S.snap); },
     shortcuts: shortcutsDialog, about: () => modal(`<div style="text-align:center"><img src="logo.png" style="width:150px;background:#fff;border-radius:18px;padding:10px"></div><h2 style="text-align:center">BurnCraft Studio ${ui.VERSION}</h2><p>Program de proiectare și control pentru lasere cu GRBL (iKier K1 Pro, Sculpfun iCube și altele).</p><p class="muted">Realizat pentru Palatul Copiilor Timișoara.</p><div class="actions"><button data-close>OK</button></div>`),
   };
-  ui.VERSION = '3.6.3';
+  ui.VERSION = '3.7';
   ui.MENUS = MENUS; ui.CMD = CMD; ui.run = c => run(c); ui.closeMenu = () => closeMenu();
   async function pasteSmart() {
     try {
@@ -690,7 +690,14 @@
       const ext = f.name.split('.').pop().toLowerCase();
       try {
         LC.pushUndo();
-        if (ext === 'svg' || ext === 'dxf') { const ps = ext === 'svg' ? Importers.importSVG(await Importers.fileToText(f)) : Importers.importDXF(await Importers.fileToText(f));
+        if (ext === 'dxf') { const r = LC.placeDXF(Importers.importDXF(await Importers.fileToText(f)), { name: f.name });
+          let msg = `${f.name}: ${r.objects} ${r.objects === 1 ? 'obiect' : 'obiecte'}, ${r3(r.w)} × ${r3(r.h)} mm`;
+          if (r.names) msg += ` · ${r.names.length} straturi: ${r.names.slice(0, 6).join(', ')}${r.names.length > 6 ? '…' : ''}`;
+          if (r.big) msg += ' · ⚠ mai mare decât zona de lucru'; else if (r.moved) msg += ' · mutat în centrul zonei';
+          if (r.info.skippedOff) msg += ` · ${r.info.skippedOff} elemente de pe straturi oprite nu au fost importate`;
+          if (r.info.skippedText) msg += ` · ${r.info.skippedText} texte DXF ignorate (transformă-le în contur în CAD)`;
+          LC.toast(msg, 7000); continue; }
+        if (ext === 'svg') { const ps = Importers.importSVG(await Importers.fileToText(f));
           const ls = LC.placeColored(ps, { name: f.name }); if (ls.length > 1) LC.toast(`${f.name}: ${ls.length} culori → straturile ${ls.map(l => String(l).padStart(2, '0')).join(', ')}`, 4000); else { const b = LC.selBBox(); LC.toast(`Importat: ${f.name} (${r3(b[2] - b[0])} × ${r3(b[3] - b[1])} mm)`); } continue; }
         else if (ext === 'bcs' || ext === 'lcp') { S.undo.pop(); await openProject(f); continue; }
         else if (/gcode|nc|gc|ngc/.test(ext)) { S.undo.pop(); loadGcodeFile(f); continue; }
