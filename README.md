@@ -1,4 +1,4 @@
-# BurnCraft Studio
+# BurnCraft Studio (laser software)
 
 <img src="app/logo.png" width="160">
 
