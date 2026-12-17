@@ -1,6 +1,6 @@
 {
   "name": "burncraft-studio",
-  "version": "3.7.1",
+  "version": "3.7.2",
   "description": "BurnCraft Studio – program de gravură și tăiere laser (GRBL)",
   "main": "main.js",
   "scripts": {
@@ -8,7 +8,7 @@
     "build": "electron-builder --win dir --x64",
     "portabil": "electron-builder --win portable --x64",
     "thumb": "x86_64-w64-mingw32-g++ -O2 -shared -static -o BurnCraftThumb.dll thumb/thumb.cpp thumb/thumb.def -lole32 -lgdi32 -lcrypt32 -lwindowscodecs -luuid -lshlwapi -Wl,--kill-at",
-    "installer": "makensis -DVER=3.7.1 installer.nsi"
+    "installer": "makensis -DVER=3.7.2 installer.nsi"
   },
   "author": "Mircea Olar",
   "license": "ISC",

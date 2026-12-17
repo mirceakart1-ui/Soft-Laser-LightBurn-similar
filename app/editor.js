@@ -389,6 +389,15 @@ const LC = window.LC = {};
   }
   const groupMembers = o => o.group ? S.objects.filter(x => x.group === o.group).map(x => x.id) : [o.id];
   // ---------------- editare noduri (Bezier) ----------------
+  // cursoare desenate de noi (negru cu contur alb): cele din Windows („inversate”) apar albe / invizibile pe unele PC-uri
+  const CURS = {
+    cross: ['<path d="M16 2v11M16 19v11M2 16h11M19 16h11" stroke="#fff" stroke-width="4" stroke-linecap="square"/><path d="M16 2v11M16 19v11M2 16h11M19 16h11" stroke="#000" stroke-width="1.6"/><circle cx="16" cy="16" r="1.4" fill="#000" stroke="#fff" stroke-width="1"/>', 16, 16, 'crosshair'],
+    move: ['<path d="M16 2l5 5h-3.5v7h7V10.5l5 5.5-5 5.5V18h-7v7H21l-5 5-5-5h3.5v-7h-7v3.5L2 16l5.5-5.5V14h7V7H11z" fill="#000" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>', 16, 16, 'move'],
+    bend: ['<path d="M3 2v19l4.5-4.3 3 7 3-1.3-3-6.8H17z" fill="#000" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/><path d="M16 27c3-6 6 0 9-6s5-2 6-3" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M16 27c3-6 6 0 9-6s5-2 6-3" fill="none" stroke="#2d7ff9" stroke-width="2" stroke-linecap="round"/>', 3, 2, 'copy'],
+  };
+  const curCache = {};
+  LC.cur = k => curCache[k] || (curCache[k] = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32">${CURS[k][0]}</svg>`)}") ${CURS[k][1]} ${CURS[k][2]}, ${CURS[k][3]}`);
+  const LINK_EPS = 1e-3;
   const NE = (() => {
     let hov = null, sel = null;
     const tolPx = 7;
@@ -425,7 +434,7 @@ const LC = window.LC = {};
       if (sel && o.paths[sel.pi]) { const N = nodesOf(o.paths[sel.pi]), n = N.length;
         for (const k of [sel.ni, (sel.ni - 1 + n) % n, (sel.ni + 1) % n]) { const nd = N[k]; if (!nd) continue; for (const w of ['i', 'o']) if (nd[w]) { const [x0, y0] = w2s(...nd.p), [x1, y1] = w2s(...nd[w]); ctx.strokeStyle = '#e5383b'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.fillStyle = '#e5383b'; ctx.beginPath(); ctx.arc(x1, y1, 3.5, 0, 7); ctx.fill(); } } }
     }
-    function hover(p) { const o = obj(); if (!o) return; const h = hitTest(o, p); const k = JSON.stringify(h && [h.t, h.pi, h.ni, h.si, h.w]); if (k !== hover.k) { hover.k = k; hov = h; cv.style.cursor = h ? (h.t === 'seg' ? 'copy' : 'move') : 'crosshair'; LC.draw(); } else hov = h; }
+    function hover(p) { const o = obj(); if (!o) return; const h = hitTest(o, p); const k = JSON.stringify(h && [h.t, h.pi, h.ni, h.si, h.w]); if (k !== hover.k) { hover.k = k; hov = h; cv.style.cursor = LC.cur(h ? (h.t === 'seg' ? 'bend' : 'move') : 'cross'); LC.draw(); } else hov = h; }
     function down(p, e) {
       const o = obj();
       if (o) { const h = hitTest(o, p);
@@ -433,6 +442,8 @@ const LC = window.LC = {};
           if (h.t === 'node') sel = { pi: h.pi, ni: h.ni };
           const pa = o.paths[h.pi], N = pa.nodes;
           const d0 = { node: true, o, h, p0: p, moved: false, snap: JSON.parse(JSON.stringify(N)) };
+          // noduri legate: alte noduri aflate exact în același punct (intersecții, capete lipite) se mută împreună; Alt = doar acesta
+          if (h.t === 'node' && !e.altKey) { const P0 = N[h.ni].p; d0.links = []; o.paths.forEach((q, qi) => { if (!q.nodes) return; q.nodes.forEach((nd, ni) => { if ((qi !== h.pi || ni !== h.ni) && Math.abs(nd.p[0] - P0[0]) < LINK_EPS && Math.abs(nd.p[1] - P0[1]) < LINK_EPS) d0.links.push({ qi, ni, s: JSON.parse(JSON.stringify(nd)) }); }); }); }
           if (h.t === 'seg') d0.needH = true; // mânerele se creează doar dacă tragi efectiv de segment
           dragState = d0; LC.draw(); return; }
       }
@@ -443,7 +454,8 @@ const LC = window.LC = {};
       if (d.h.t === 'node') { let t = snapP(p, e, [o.id]); S.closeHint = null; d.closeTo = null;
         if (!pa.closed && N.length > 2 && (d.h.ni === 0 || d.h.ni === N.length - 1)) { const other = d.h.ni === 0 ? N.length - 1 : 0, op = N[other].p; if (Geo.dist(p, op) * S.view.scale < CLOSE_PX) { t = op.slice(); S.closeHint = op; S.snapMark = null; d.closeTo = other; } }
         const nd = N[d.h.ni], on = O[d.h.ni], dx = t[0] - on.p[0], dy = t[1] - on.p[1];
-        nd.p = [on.p[0] + dx, on.p[1] + dy]; nd.i = on.i ? [on.i[0] + dx, on.i[1] + dy] : null; nd.o = on.o ? [on.o[0] + dx, on.o[1] + dy] : null; }
+        nd.p = [on.p[0] + dx, on.p[1] + dy]; nd.i = on.i ? [on.i[0] + dx, on.i[1] + dy] : null; nd.o = on.o ? [on.o[0] + dx, on.o[1] + dy] : null;
+        if (d.links && d.links.length) { const touched = new Set(); d.links.forEach(l => { const q = o.paths[l.qi], m = q && q.nodes[l.ni]; if (!m) return; m.p = [l.s.p[0] + dx, l.s.p[1] + dy]; m.i = l.s.i ? [l.s.i[0] + dx, l.s.i[1] + dy] : null; m.o = l.s.o ? [l.s.o[0] + dx, l.s.o[1] + dy] : null; touched.add(l.qi); }); touched.forEach(qi => qi !== d.h.pi && refl(o.paths[qi])); } }
       else if (d.h.t === 'h') { const nd = N[d.h.ni], w = d.h.w, ow = w === 'i' ? 'o' : 'i'; nd[w] = [p[0], p[1]];
         if (nd.s && O[d.h.ni][ow]) { const L = Geo.dist(O[d.h.ni][ow], nd.p), a = Math.atan2(nd.p[1] - p[1], nd.p[0] - p[0]); nd[ow] = [nd.p[0] + L * Math.cos(a), nd.p[1] + L * Math.sin(a)]; } }
       else { if (d.needH) { d.needH = false; const a = N[d.h.si], b = N[(d.h.si + 1) % N.length]; if (!a.o && !b.i) { a.o = lerp(a.p, b.p, 1 / 3); b.i = lerp(a.p, b.p, 2 / 3); } d.snap = JSON.parse(JSON.stringify(N)); }
@@ -510,8 +522,41 @@ const LC = window.LC = {};
     function dbl(p) { const o = obj(); if (!o) return; const h = hitTest(o, p); if (!h) return;
       if (h.t === 'node') mutate(o => delNode(o, h.pi, h.ni)); else if (h.t === 'seg') mutate(o => { const pa = o.paths[h.pi]; splitSeg(pa, h.si, h.tt); const nd = pa.nodes[h.si + 1]; nd.s = false; nd.i = null; nd.o = null; sel = { pi: h.pi, ni: h.si + 1 }; }); }
     function delSel() { if (S.tool !== 'node') return false; if (!sel) return false; const s = sel; return mutate(o => delNode(o, s.pi, s.ni)); }
-    function reset() { hov = null; sel = null; hover.k = null; if (S.tool === 'node') $('stMsg').textContent = 'Noduri: trage nodul / mânerul / linia · D șterge · I inserează · M la mijloc · R colț drept · C colț · S rotunjit/curbă · clic dreapta = meniu nod · L linie · B rupe · dublu clic adaugă/șterge'; else if ($('stMsg').textContent.startsWith('Noduri')) $('stMsg').textContent = ''; }
-    return { draw, hover, down, move, finish, key, dbl, delSel, reset, ctxHit, apply };
+    function reset() { hov = null; sel = null; hover.k = null; if (S.tool === 'node') $('stMsg').textContent = 'Noduri: trage nodul / mânerul / linia (o ondulezi) · nodurile suprapuse se mută împreună (Alt = doar unul) · D șterge · I inserează · M la mijloc · R colț drept · C colț · S rotunjit/curbă · clic dreapta = meniu nod · L linie · B rupe · dublu clic adaugă/șterge'; else if ($('stMsg').textContent.startsWith('Noduri')) $('stMsg').textContent = ''; }
+    // unește formele selectate și pune câte un nod la fiecare intersecție de linii (nodurile suprapuse se mută împreună)
+    function nodesAtX(quiet) {
+      let vec = LC.selObjs().filter(o => o.type === 'vector' && !o.locked);
+      if (!vec.length) { LC.toast('Selectează liniile / formele (vectoriale)'); return false; }
+      LC.pushUndo();
+      vec.forEach(o => { ensure(o); toPath(o); });
+      let o = vec[0];
+      if (vec.length > 1) { o.paths = vec.flatMap(v => v.paths); delete o.group; S.objects = S.objects.filter(x => x === o || !vec.includes(x)); S.sel = [o.id]; }
+      // segmentele, aproximate cu bucăți drepte (curbele în 16)
+      const pcs = [];
+      o.paths.forEach((pa, pi) => { const N = pa.nodes, n = N.length, m = pa.closed ? n : n - 1;
+        for (let si = 0; si < m; si++) { const P = segOf(N, si), curved = P[1] !== P[0] || P[2] !== P[3], st = curved ? 16 : 1; let a = P[0];
+          for (let k = 0; k < st; k++) { const b = curved ? bez(P, (k + 1) / st) : P[3]; pcs.push({ pi, si, k, st, a, b, x0: Math.min(a[0], b[0]), x1: Math.max(a[0], b[0]), y0: Math.min(a[1], b[1]), y1: Math.max(a[1], b[1]) }); a = b; } } });
+      if (pcs.length > 12000) { LC.toast('Desen prea complex pentru intersecții automate'); S.undo.pop(); return false; }
+      pcs.sort((p, q) => p.x0 - q.x0);
+      const ins = new Map(), E = 1e-9, add = (pc, u, pt) => { const t = (pc.k + u) / pc.st; if (t < 1e-4 || t > 1 - 1e-4) return; const key = pc.pi + ':' + pc.si; const L = ins.get(key) || []; if (!L.some(z => Math.abs(z.t - t) < 1e-4)) L.push({ t, pt }); ins.set(key, L); };
+      for (let i = 0; i < pcs.length; i++) { const A = pcs[i];
+        for (let j = i + 1; j < pcs.length; j++) { const B = pcs[j]; if (B.x0 > A.x1 + 1e-6) break; if (B.y0 > A.y1 + 1e-6 || B.y1 < A.y0 - 1e-6) continue;
+          if (A.pi === B.pi && A.si === B.si) continue;
+          const rx = A.b[0] - A.a[0], ry = A.b[1] - A.a[1], sx = B.b[0] - B.a[0], sy = B.b[1] - B.a[1], den = rx * sy - ry * sx; if (Math.abs(den) < E) continue;
+          const qx = B.a[0] - A.a[0], qy = B.a[1] - A.a[1], u = (qx * sy - qy * sx) / den, v = (qx * ry - qy * rx) / den;
+          if (u < -1e-7 || u > 1 + 1e-7 || v < -1e-7 || v > 1 + 1e-7) continue;
+          const pt = [A.a[0] + rx * u, A.a[1] + ry * u]; add(A, Math.min(1, Math.max(0, u)), pt); add(B, Math.min(1, Math.max(0, v)), pt); } }
+      let cnt = 0;
+      // inserăm de la sfârșit spre început, ca indicii să rămână valabili
+      [...ins.keys()].map(k => k.split(':').map(Number)).sort((a, b) => a[0] - b[0] || b[1] - a[1]).forEach(([pi, si]) => {
+        const pa = o.paths[pi], L = ins.get(pi + ':' + si).sort((a, b) => b.t - a.t); let span = 1;
+        L.forEach(z => { splitSeg(pa, si, z.t / span); span = z.t; const nd = pa.nodes[si + 1]; nd.p = z.pt.slice(); if (!nd.i && !nd.o) nd.s = false; cnt++; }); });
+      o.paths.forEach(refl); sel = null; hov = null; hover.k = null;
+      LC.refresh();
+      if (!quiet || cnt || vec.length > 1) LC.toast(cnt ? `${vec.length > 1 ? vec.length + ' forme unite · ' : ''}${cnt} noduri puse la intersecții – trage de ele sau de linii ca să le ondulezi` : (vec.length > 1 ? vec.length + ' forme unite – nu s-au găsit intersecții' : 'Nu s-au găsit intersecții'), 5000);
+      return true;
+    }
+    return { draw, hover, down, move, finish, key, dbl, delSel, reset, ctxHit, apply, nodesAtX };
   })();
 
   LC.select = (ids, add) => { if (add) { const s = new Set(S.sel); ids.forEach(i => s.has(i) && add === 'toggle' ? s.delete(i) : s.add(i)); S.sel = [...s]; } else S.sel = ids.slice(); };
@@ -569,7 +614,7 @@ const LC = window.LC = {};
   function shapeFromDrag(d) { const b = dragBox(d); if (!b) return null; return Geo.xfPaths(LC.shapeLocal(shapeOf(d.create, b.w, b.h)), M.tr(b.cx, b.cy)); }
   LC.setShapeKind = k => { S.shapeKind = k; save('shapeKind', k); const ic = { rect: 'rect', rrect: 'rrect', ellipse: 'ellipse', tri: 'triangle', poly: 'polygon', star: 'star' }[k];
     const btn = $('shapeTool'); if (btn) { btn.querySelector('svg.ic') && btn.querySelector('svg.ic').remove(); btn.insertAdjacentHTML('afterbegin', icon(ic, 20)); } LC.setTool('shape'); };
-  LC.setTool = t => { if (t === 'rect' || t === 'ellipse' || t === 'polygon') { S.shapeKind = t === 'polygon' ? (S.poly.star ? 'star' : 'poly') : t; save('shapeKind', S.shapeKind); t = 'shape'; } if (penPts) finishPen(false); if (t !== 'tpr' && tpr) { tpr = null; } S.tool = t; if (t !== 'measure') S.measure = null; NE.reset(); document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === t)); $('shapeTool') && $('shapeTool').classList.toggle('on', t === 'shape'); S.trimPrev = null; cv.style.cursor = t === 'select' ? 'default' : 'crosshair'; LC.refresh(); };
+  LC.setTool = t => { if (t === 'node' && S.tool !== 'node' && LC.selObjs().filter(o => o.type === 'vector').length > 1) NE.nodesAtX(true); if (t === 'rect' || t === 'ellipse' || t === 'polygon') { S.shapeKind = t === 'polygon' ? (S.poly.star ? 'star' : 'poly') : t; save('shapeKind', S.shapeKind); t = 'shape'; } if (penPts) finishPen(false); if (t !== 'tpr' && tpr) { tpr = null; } S.tool = t; if (t !== 'measure') S.measure = null; NE.reset(); document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === t)); $('shapeTool') && $('shapeTool').classList.toggle('on', t === 'shape'); S.trimPrev = null; cv.style.cursor = t === 'select' ? 'default' : LC.cur('cross'); LC.refresh(); };
   function finishPen(close) {
     if (penPts && penPts.length > 1) { LC.pushUndo(); LC.addObj({ type: 'vector', layer: S.curLayer, paths: [{ closed: close, pts: penPts }] }); }
     penPts = null; hoverPt = null; S.closeHint = null; LC.refresh();
@@ -721,6 +766,7 @@ const LC = window.LC = {};
     $('stMsg').textContent = ''; LC.refresh(); return true;
   };
   LC.deleteNode = () => NE.delSel();
+  LC.nodesAtX = q => NE.nodesAtX(q);
   LC.breakAtNode = () => NE.key('b');
   LC.nodeKey = k => NE.key(k);
   LC.nodeApply = (h, k) => NE.apply(h, k);

@@ -19,7 +19,7 @@
     sameW: c => c.n > 1 ? '' : NEED2, sameH: c => c.n > 1 ? '' : NEED2,
     weld: c => c.vec > 1 ? '' : NEEDV2, subtract: c => c.vec > 1 ? '' : NEEDV2, intersect: c => c.vec > 1 ? '' : NEEDV2,
     offset: c => c.vec ? '' : 'Selectează o formă vectorială', fillet: c => c.vec ? '' : 'Selectează o formă vectorială', chamfer: c => c.vec ? '' : 'Selectează o formă vectorială',
-    breakApart: c => c.vec ? '' : 'Selectează o formă vectorială', combine: c => c.vec > 1 ? '' : NEEDV2, closePaths: c => c.vec ? '' : 'Selectează o formă vectorială', simplify: c => c.vec ? '' : 'Selectează o formă vectorială',
+    nodesAtX: c => c.vec ? '' : 'Selectează liniile / formele vectoriale', breakApart: c => c.vec ? '' : 'Selectează o formă vectorială', combine: c => c.vec > 1 ? '' : NEEDV2, closePaths: c => c.vec ? '' : 'Selectează o formă vectorială', simplify: c => c.vec ? '' : 'Selectează o formă vectorială',
     gridArray: c => c.n ? '' : NEED1, circArray: c => c.n ? '' : NEED1, trace: c => c.img ? '' : 'Selectează o imagine (importă întâi o poză)', imgAdjust: c => c.img ? '' : 'Selectează o imagine',
     textToPath: c => c.txt || c.img ? '' : 'Selectează un text', lock: c => c.n ? '' : NEED1, unlock: c => c.locked ? '' : 'Nu ai forme blocate selectate',
     mirrorLine: c => c.n ? '' : NEED1, twoPoint: c => c.n ? '' : NEED1, dockL: c => c.n > 1 ? '' : NEED2, dockR: c => c.n > 1 ? '' : NEED2, dockU: c => c.n > 1 ? '' : NEED2, dockD: c => c.n > 1 ? '' : NEED2,

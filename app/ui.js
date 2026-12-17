@@ -50,7 +50,7 @@
       ['Închide traseele', '', 'closePaths'], ['Unește automat traseele', 'Alt+J', 'autoJoin'], ['Optimizează forma (simplificare)', '', 'simplify'], ['Rupe la nodul selectat', 'B', 'breakNode']],
     tools: [['Selecție', 'Esc', 'tool:select'], ['Editare noduri', 'Ctrl+`', 'tool:node'], ['Linii', 'Ctrl+L', 'tool:line'], ['Dreptunghi', 'Ctrl+R', 'tool:rect'], ['Elipsă', 'Ctrl+E', 'tool:ellipse'],
       ['Poligon', '', 'tool:polygon'], ['Opțiuni poligon / stea…', '', 'polyOpts'], ['Text', 'Ctrl+T', 'tool:text'], ['Foarfecă (Trim)', 'Ctrl+Shift+T', 'tool:trim'], '-', ['Offset forme…', 'Alt+O', 'offset'], ['Sudează', 'Ctrl+W', 'weld'], ['Scade', 'Ctrl+-', 'subtract'],
-      ['Intersecție', 'Ctrl+*', 'intersect'], ['Separă (break apart)', 'Alt+B', 'breakApart'], ['Combină', '', 'combine'], '-',
+      ['Intersecție', 'Ctrl+*', 'intersect'], ['Separă (break apart)', 'Alt+B', 'breakApart'], ['Combină', '', 'combine'], ['Noduri la intersecții', '', 'nodesAtX'], '-',
       ['Cod QR…', '', 'qr'], ['Rotunjește colțurile', '', 'fillet'], ['Teșește colțurile', '', 'chamfer'], ['Trasează imaginea…', 'Alt+T', 'trace'], ['Ajustări imagine…', 'Ctrl+Shift+A', 'imgAdjust'], ['Convertește în contur (text / imagine)', 'Ctrl+Shift+C', 'textToPath']],
     arrange: [['Grupează', 'Ctrl+G', 'group'], ['Degrupează', 'Ctrl+U', 'ungroup'], ['Blochează formele selectate', '', 'lock'], ['Deblochează formele selectate', '', 'unlock'], '-', ['Oglindire orizontală', 'Ctrl+Shift+H', 'mirrorH'], ['Oglindire verticală', 'Ctrl+Shift+V', 'mirrorV'],
       ['Rotește 90° în sens orar', '', 'rotR'], ['Rotește 90° antiorar', '', 'rotL'], '-',
@@ -96,7 +96,7 @@
     selLayer: () => { S.sel = S.objects.filter(o => o.layer === S.curLayer).map(o => o.id); LC.refresh(); },
     closePaths: () => LC.closePaths(), autoJoin: () => LC.autoJoin(0.1), simplify: simplifyDialog, breakNode: () => LC.breakAtNode(),
     polyOpts: () => polyDialog(), offset: offsetDialog, weld: () => LC.bool('union'), subtract: () => LC.bool('diff'), intersect: () => LC.bool('inter'),
-    breakApart: LC.breakApart, combine: LC.combine, trace: traceDialog, imgAdjust: imgAdjustDialog, textToPath: () => { const s = LC.needSel(); if (!s) return; const txt = s.filter(o => o.text || o.shape), img = s.filter(o => o.type === 'image');
+    breakApart: LC.breakApart, combine: LC.combine, nodesAtX: () => { if (LC.nodesAtX()) LC.setTool('node'); }, trace: traceDialog, imgAdjust: imgAdjustDialog, textToPath: () => { const s = LC.needSel(); if (!s) return; const txt = s.filter(o => o.text || o.shape), img = s.filter(o => o.type === 'image');
       if (txt.length) { LC.pushUndo(); txt.forEach(o => { delete o.text; delete o.tm; delete o.shape; }); LC.refresh(); LC.toast(txt.length + ' obiect(e) convertite în traseu (noduri editabile)'); }
       if (img.length) { S.sel = [img[0].id]; LC.refresh(); traceDialog(); return; }
       if (!txt.length) LC.toast('Formele selectate sunt deja contururi (trasee)'); },
@@ -118,7 +118,7 @@
     toggleSnap: () => { S.snap = !S.snap; $('snapChk').checked = S.snap; LC.save('snap', S.snap); },
     shortcuts: shortcutsDialog, about: () => modal(`<div style="text-align:center"><img src="logo.png" style="width:150px;background:#fff;border-radius:18px;padding:10px"></div><h2 style="text-align:center">BurnCraft Studio ${ui.VERSION}</h2><p>Program de proiectare și control pentru lasere cu GRBL (iKier K1 Pro, Sculpfun iCube și altele).</p><p class="muted">Realizat pentru Palatul Copiilor Timișoara.</p><div class="actions"><button data-close>OK</button></div>`),
   };
-  ui.VERSION = '3.7.1';
+  ui.VERSION = '3.7.2';
   ui.MENUS = MENUS; ui.CMD = CMD; ui.run = c => run(c); ui.closeMenu = () => closeMenu();
   async function pasteSmart() {
     try {
@@ -1208,11 +1208,11 @@
 
   // ---------------- meniu clic dreapta ----------------
   const ctx = document.createElement('div'); ctx.id = 'ctxMenu'; ctx.className = 'hidden'; document.body.appendChild(ctx);
-  const CTXHELP = { 'Decupează': 'cut', 'Copiază': 'copy', 'Lipește': 'paste', 'Duplică': 'duplicate', 'Șterge': 'delete', 'Selectează tot': 'selectAll', 'Grupează': 'group', 'Degrupează': 'ungroup',
+  const CTXHELP = { 'Noduri la intersecții': 'nodesAtX', 'Decupează': 'cut', 'Copiază': 'copy', 'Lipește': 'paste', 'Duplică': 'duplicate', 'Șterge': 'delete', 'Selectează tot': 'selectAll', 'Grupează': 'group', 'Degrupează': 'ungroup',
     'Blochează formele selectate': 'lock', 'Deblochează formele selectate': 'unlock', 'Editează nodurile': 'node', 'Oglindire orizontală': 'mirrorH', 'Oglindire verticală': 'mirrorV',
     'Convertește în contur': 'textToPath', 'Convertește în bitmap': 'toBitmap', 'Trasează imaginea (Image Trace)': 'trace', 'Previzualizare': 'preview', 'Arată proprietățile (setări strat)': 'props' };
   const DISWHY = { 'Decupează': 'Selectează întâi o formă (care nu e blocată)', 'Copiază': 'Selectează întâi o formă', 'Duplică': 'Selectează întâi o formă', 'Șterge': 'Selectează întâi o formă (care nu e blocată)',
-    'Grupează': 'Selectează cel puțin 2 forme', 'Degrupează': 'Selecția nu conține niciun grup', 'Editează nodurile': 'Selectează o singură formă vectorială', 'Convertește în bitmap': 'Selectează o formă vectorială',
+    'Grupează': 'Selectează cel puțin 2 forme', 'Degrupează': 'Selecția nu conține niciun grup', 'Editează nodurile': 'Selectează o formă vectorială', 'Noduri la intersecții': 'Selectează liniile / formele vectoriale', 'Convertește în bitmap': 'Selectează o formă vectorială',
     'Trasează imaginea (Image Trace)': 'Selectează o imagine', 'Arată proprietățile (setări strat)': 'Selectează întâi o formă' };
   const NODEHELP = { 'Colț drept (fără rotunjire)': 'nSharp', 'Rotunjit (nod neted)': 'nSmooth', 'Colț cu mânere libere': 'nCorner', 'Rupe conturul aici': 'nBreak', 'Șterge nodul': 'nDel',
     'Fă segmentul linie dreaptă': 'sLine', 'Fă segmentul curbă': 'sCurve', 'Inserează nod aici': 'sIns', 'Inserează nod la mijloc': 'sMid', 'Șterge segmentul': 'sDel' };
@@ -1225,7 +1225,7 @@
       it('copy', 'Duplică', 'Ctrl+D', LC.duplicate, has), '-', it('trash', 'Șterge', 'Del', LC.del, has && !anyLocked), '-',
       it('zoomSel', 'Selectează tot', 'Ctrl+A', LC.selectAll), it('group', 'Grupează', 'Ctrl+G', LC.group, sel.length > 1), it('ungroup', 'Degrupează', 'Ctrl+U', LC.ungroup, sel.some(o => o.group)),
       anyLocked ? it('unlock', 'Deblochează formele selectate', '', () => LC.lockSel(false), has) : it('lock', 'Blochează formele selectate', '', () => LC.lockSel(true), has), '-',
-      it('node', 'Editează nodurile', 'Ctrl+`', () => LC.setTool('node'), sel.length === 1 && hasVec), it('mirrorH', 'Oglindire orizontală', 'Ctrl+Shift+H', () => LC.mirror('h'), has && !anyLocked), it('mirrorV', 'Oglindire verticală', 'Ctrl+Shift+V', () => LC.mirror('v'), has && !anyLocked),
+      it('node', 'Editează nodurile', 'Ctrl+`', () => LC.setTool('node'), hasVec), it('node', 'Noduri la intersecții', '', () => run('nodesAtX'), hasVec), it('mirrorH', 'Oglindire orizontală', 'Ctrl+Shift+H', () => LC.mirror('h'), has && !anyLocked), it('mirrorV', 'Oglindire verticală', 'Ctrl+Shift+V', () => LC.mirror('v'), has && !anyLocked),
       it('text', 'Convertește în contur', 'Ctrl+Shift+C', () => run('textToPath'), has), it('trace', 'Convertește în bitmap', 'Ctrl+Shift+B', () => LC.toBitmap(), hasVec), it('trace', 'Trasează imaginea (Image Trace)', 'Alt+T', () => run('trace'), hasImg), '-',
       it('preview', 'Previzualizare', 'Alt+P', () => run('preview')), '-',
       it('gear', 'Arată proprietățile (setări strat)', '', () => { const o = sel[0]; if (o) cutDialog(LC.layer(o.layer)); }, has),
@@ -1306,7 +1306,8 @@
     select: ['Selecție', 'Esc', 'Clic pe o formă o selectează; tragi de ea ca s-o muți.', ['Shift + clic adaugă la selecție, Ctrl + clic scoate / adaugă', 'Trage o casetă spre dreapta = doar ce e cuprins complet; spre stânga = tot ce atinge', 'Pătratele din colțuri redimensionează, săgețile curbe rotesc, pătratele mici înclină', 'Alt + clic selectează o singură linie dintr-un grup']],
     line: ['Linii', 'Ctrl+L', 'Desenează linii drepte punct cu punct.', ['Clic pentru fiecare punct', 'Dublu clic sau Enter = termini linia', 'Clic pe primul punct = închizi forma', 'Shift = unghiuri de 45°']],
     shapeTool: ['Forme geometrice', 'Ctrl+R / Ctrl+E', 'Desenează dreptunghi, cerc, triunghi, poligon sau stea.', ['Trage pe zona de lucru pentru a desena', 'Shift = pătrat / cerc perfect', 'Dublu clic pe buton = alegi forma', 'După desenare schimbi raza colțurilor sau numărul de laturi din bara de sus']],
-    node: ['Editare noduri', 'Ctrl+`', 'Modifici forma punct cu punct, inclusiv curbele.', ['Trage un nod, un mâner roșu sau direct o linie', 'D șterge · I inserează · M nod la mijloc', 'C colț · S neted / curbă · L linie dreaptă · B rupe', 'Dublu clic pe nod îl șterge, pe linie adaugă unul']],
+    nodesAtX: ['Noduri la intersecții', '', 'Unește liniile selectate și pune câte un nod la fiecare loc unde se intersectează. Nodurile comune se mută împreună, iar liniile dintre ele le poți ondula.', ['Trage de mijlocul unei linii = o ondulezi', 'Alt + trage nodul = mută doar linia aceea']],
+    node: ['Editare noduri', 'Ctrl+`', 'Modifici forma punct cu punct, inclusiv curbele. Cu mai multe linii selectate, le unește și pune noduri la intersecții.', ['Trage un nod, un mâner roșu sau direct o linie (o ondulează)', 'Nodurile de la intersecții se mută împreună · Alt = doar unul', 'D șterge · I inserează · M nod la mijloc', 'C colț · S neted / curbă · L linie dreaptă · B rupe', 'Dublu clic pe nod îl șterge, pe linie adaugă unul']],
     trim: ['Foarfecă (Trim)', 'Ctrl+Shift+T', 'Taie bucata de linie dintre două intersecții.', ['Ține mouse-ul pe o linie: partea care va fi tăiată apare cu roșu', 'Clic = o elimini', 'Dacă linia nu se intersectează cu nimic, se șterge toată', 'Util pentru a curăța forme suprapuse înainte de tăiere']],
     text: ['Text', 'Ctrl+T', 'Scrii text direct pe zona de lucru.', ['Clic unde vrei textul, apoi scrie în căsuță', 'Iconița albastră de sub căsuță mută textul', 'Fontul, înălțimea și alinierea le schimbi din bara de sus', '{N} = număr de serie, {DATA}, {ORA} pentru text variabil']],
     position: ['Poziționează laserul', '', 'Mută capul laserului acolo unde dai clic.', ['Laserul trebuie să fie conectat', 'Mișcarea se face cu laserul oprit', 'Util ca să vezi unde va începe lucrarea pe material']],
