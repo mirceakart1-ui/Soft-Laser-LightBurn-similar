@@ -510,6 +510,7 @@ const LANG_EN = {
 'Nu ai nimic de trimis la laser': 'Nothing to send to the laser',
 'Imagine mare: timpul îl vezi cu Previzualizare': 'Large image: see the time in Preview',
 'Nu pot simula lucrarea': 'Cannot simulate the job',
+'Contopește': 'Merge',
 // meniuri și bare
 'Fișier': 'File', 'Editare': 'Edit', 'Unelte': 'Tools', 'Aranjare': 'Arrange', 'Unelte laser': 'Laser tools', 'Vizualizare': 'View', 'Fereastră': 'Window', 'Limbă': 'Language', 'Ajutor': 'Help',
 'Nou': 'New', 'Proiect nou': 'New project', 'Deschide': 'Open', 'Salvează proiectul ca…': 'Save project as…', 'Selectează': 'Select', 'Linii': 'Line', 'Linie': 'Line', 'Text': 'Text', 'Noduri': 'Nodes', 'Foarfecă': 'Scissors', 'Poziționare': 'Position', 'Offset': 'Offset', 'Scade': 'Subtract',

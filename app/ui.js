@@ -100,7 +100,7 @@
       if (txt.length) { LC.pushUndo(); txt.forEach(o => { delete o.text; delete o.tm; delete o.shape; }); LC.refresh(); LC.toast(txt.length + ' obiect(e) convertite în traseu (noduri editabile)'); }
       if (img.length) { S.sel = [img[0].id]; LC.refresh(); traceDialog(); return; }
       if (!txt.length) LC.toast('Formele selectate sunt deja contururi (trasee)'); },
-    selInside: LC.selectInside, selSmaller: LC.selectSmaller, delDup: LC.deleteDuplicates, mergeOver: LC.mergeOverlaps, mirrorLine: LC.mirrorAcrossLine, twoPoint: LC.startTwoPoint,
+    selInside: LC.selectInside, selSmaller: LC.selectSmaller, delDup: LC.deleteDuplicates, mergeOver: mergeDialog, mirrorLine: LC.mirrorAcrossLine, twoPoint: LC.startTwoPoint,
     dockL: () => LC.dock('left'), dockR: () => LC.dock('right'), dockU: () => LC.dock('up'), dockD: () => LC.dock('down'), qr: qrDialog,
     nest: async () => { const g = parseFloat(await ui.promptAsk('Spațiu între piese (mm):', '2')); if (!isNaN(g)) LC.nest(Math.max(0, g)); },
     defaultApps: () => askDefaultApps(true),
@@ -118,7 +118,7 @@
     toggleSnap: () => { S.snap = !S.snap; $('snapChk').checked = S.snap; LC.save('snap', S.snap); },
     shortcuts: shortcutsDialog, about: () => modal(`<div style="text-align:center"><img src="logo.png" style="width:150px;background:#fff;border-radius:18px;padding:10px"></div><h2 style="text-align:center">BurnCraft Studio ${ui.VERSION}</h2><p>Program de proiectare și control pentru lasere cu GRBL (iKier K1 Pro, Sculpfun iCube și altele).</p><p class="muted">Realizat pentru Palatul Copiilor Timișoara.</p><div class="actions"><button data-close>OK</button></div>`),
   };
-  ui.VERSION = '3.7.7';
+  ui.VERSION = '3.7.8';
   ui.MENUS = MENUS; ui.CMD = CMD; ui.run = c => run(c); ui.closeMenu = () => closeMenu();
   async function pasteSmart() {
     try {
@@ -700,6 +700,16 @@
     }, () => LC.setCursorPrefs(old));
   }
 
+  // contopire linii suprapuse: distanța maximă dintre linii (implicit ~ grosimea fasciculului)
+  async function mergeDialog() {
+    const pool = (S.sel.length ? LC.selObjs() : S.objects).filter(o => o.type === 'vector'); if (!pool.length) return LC.toast('Nu sunt linii de contopit');
+    const v = await ui.ask({ title: 'Contopește liniile suprapuse', icon: 'q',
+      text: `Liniile paralele de aceeași culoare mai apropiate decât distanța de mai jos devin o singură linie, pe mijloc. Fasciculul unui laser cu diodă are cam 0,08–0,15 mm.${S.sel.length ? '' : ' Nu ai nimic selectat: lucrez pe tot desenul.'} Distanța maximă între linii (mm):`,
+      input: String(LC.store('mergeTol', 0.1)).replace('.', ','),
+      buttons: [{ label: 'Renunță', value: false, cancel: true }, { label: 'Contopește', value: true, accent: true }] });
+    if (v == null || v === false) return;
+    const tol = Math.max(0.01, Math.min(5, parseFloat(String(v).replace(',', '.')) || 0.1)); LC.save('mergeTol', tol); LC.mergeOverlaps(tol);
+  }
   // ---------------- fereastră de întrebare în stilul aplicației (în loc de confirm / prompt ale Windows) ----------------
   ui.ask = ({ title = '', text = '', icon = 'q', buttons = [{ label: 'Renunță', value: false }, { label: 'OK', value: true, accent: true }], input = null } = {}) => new Promise(res => {
     const box = document.createElement('div'); box.id = 'askBox';

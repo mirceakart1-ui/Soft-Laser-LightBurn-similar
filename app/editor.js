@@ -996,10 +996,10 @@ const LC = window.LC = {};
   // ---------------- funcții suplimentare (ca în LightBurn) ----------------
   const geoKey = o => o.type === 'image' ? 'img' + o.imgId + [o.cx, o.cy, o.w, o.h, o.rot].map(v => v.toFixed(2)).join() : o.paths.map(p => (p.closed ? 'c' : 'o') + p.pts.map(q => q[0].toFixed(2) + ',' + q[1].toFixed(2)).join(';')).sort().join('|');
   // contopește liniile care se suprapun (aceeași culoare / strat) într-o singură linie, ca laserul să nu treacă de două ori
-  LC.mergeOverlaps = () => {
+  LC.mergeOverlaps = (tol = 0.02) => {
     const pool = (S.sel.length ? LC.selObjs() : S.objects).filter(o => o.type === 'vector' && !o.locked && !o.text);
     if (!pool.length) { LC.toast('Nu sunt linii de contopit'); return; }
-    const TOL = 0.02, AT = 0.002, KEY = q => Math.round(q[0] / TOL) + ',' + Math.round(q[1] / TOL);
+    const TOL = 0.02, DT = Math.max(TOL, +tol || TOL), AT = 0.002, KEY = q => Math.round(q[0] / TOL) + ',' + Math.round(q[1] / TOL);
     let removed = 0, merges = 0; const repl = [];
     const byLayer = new Map(); pool.forEach(o => { if (!byLayer.has(o.layer)) byLayer.set(o.layer, []); byLayer.get(o.layer).push(o); });
     for (const [layer, objs] of byLayer) {
@@ -1012,15 +1012,18 @@ const LC = window.LC = {};
       segs.sort((p, q) => p.th - q.th || p.d - q.d);
       const hit = new Set(), newSegs = [];
       // grupăm segmentele de pe aceeași dreaptă (unghi + distanță), apoi unim intervalele care se suprapun
-      for (let i = 0; i < segs.length;) { let j = i + 1; while (j < segs.length && segs[j].th - segs[j - 1].th < AT && Math.abs(segs[j].d - segs[j - 1].d) < TOL) j++;
-        if (j - i > 1) { const G = segs.slice(i, j).sort((p, q) => p.t0 - q.t0), ref = G[0];
+      // grupe: același unghi, iar distanța dintre linii cel mult DT (măsurată de la prima linie din grup, ca să nu „curgă” peste o hașură deasă)
+      const angGroups = []; for (let i = 0; i < segs.length;) { let j = i + 1; while (j < segs.length && segs[j].th - segs[j - 1].th < AT) j++; angGroups.push(segs.slice(i, j)); i = j; }
+      const lines = []; angGroups.forEach(A => { A.sort((p, q) => p.d - q.d); for (let i = 0; i < A.length;) { let j = i + 1; while (j < A.length && A[j].d - A[i].d <= DT + 1e-9) j++; lines.push(A.slice(i, j)); i = j; } });
+      for (const LN of lines) {
+        if (LN.length > 1) { const G = LN.slice().sort((p, q) => p.t0 - q.t0), ref = { u: G[0].u, d: G.reduce((s, z) => s + z.d * z.L, 0) / G.reduce((s, z) => s + z.L, 0) };
           let cur = [G[0]], hi = G[0].t1;
           const flush = () => { if (cur.length > 1 && cur.some((s, k) => k && s.t0 < Math.max(...cur.slice(0, k).map(z => z.t1)) - TOL)) {
               const lo = cur[0].t0, top = Math.max(...cur.map(s => s.t1)), sum = cur.reduce((s, z) => s + z.L, 0); removed += sum - (top - lo); merges++;
-              cur.forEach(s => hit.add(s)); const n = [-ref.u[1], ref.u[0]], pt = t => [n[0] * ref.d + ref.u[0] * t, n[1] * ref.d + ref.u[1] * t]; newSegs.push([pt(lo), pt(top)]); } };
+              cur.forEach(s => hit.add(s)); const dd = cur.reduce((s, z) => s + z.d * z.L, 0) / sum, n = [-ref.u[1], ref.u[0]], pt = t => [n[0] * dd + ref.u[0] * t, n[1] * dd + ref.u[1] * t]; newSegs.push([pt(lo), pt(top)]); } };
           for (let k = 1; k < G.length; k++) { if (G[k].t0 <= hi + TOL) { cur.push(G[k]); hi = Math.max(hi, G[k].t1); } else { flush(); cur = [G[k]]; hi = G[k].t1; } }
           flush(); }
-        i = j; }
+      }
       if (!hit.size) continue;
       // căile atinse se refac din segmente; celelalte rămân neschimbate (cu curbele lor)
       const touched = new Set([...hit].map(s => s.oi + ':' + s.pi)), keep = [], edges = newSegs.slice();
