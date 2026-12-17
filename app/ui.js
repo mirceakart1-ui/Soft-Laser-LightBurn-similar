@@ -43,7 +43,7 @@
   const MENUS = {
     file: [['Proiect nou', 'Ctrl+N', 'new'], ['Deschide proiect…', 'Ctrl+O', 'open'], ['Salvează proiect', 'Ctrl+S', 'save'], ['Salvează ca…', 'Ctrl+Shift+S', 'saveAs'], '-',
       ['Importă (SVG, DXF, imagini)…', 'Ctrl+I', 'import'], ['Exportă SVG…', '', 'exportSvg'], ['Salvează G-code…', '', 'saveGcode'], ['Rulează fișier G-code…', '', 'runFile'], '-',
-      ['Setări dispozitiv…', '', 'device'], ['Setări optimizare…', '', 'optimize'], '-', ['Asociază fișierele .bcs cu BurnCraft Studio', '', 'assoc'], ['Deschide DXF / SVG direct cu BurnCraft Studio…', '', 'defaultApps']],
+      ['Setări dispozitiv…', '', 'device'], ['Setări optimizare…', '', 'optimize'], ['Setări cursor…', '', 'cursorSet'], '-', ['Asociază fișierele .bcs cu BurnCraft Studio', '', 'assoc'], ['Deschide DXF / SVG direct cu BurnCraft Studio…', '', 'defaultApps']],
     edit: [['Anulează', 'Ctrl+Z', 'undo'], ['Refă', 'Ctrl+Y', 'redo'], '-', ['Decupează', 'Ctrl+X', 'cut'], ['Copiază', 'Ctrl+C', 'copy'], ['Lipește', 'Ctrl+V', 'paste'],
       ['Lipește pe loc', 'Alt+V', 'pasteInPlace'], ['Duplică', 'Ctrl+D', 'duplicate'], ['Șterge', 'Del', 'delete'], '-', ['Selectează tot', 'Ctrl+A', 'selectAll'],
       ['Inversează selecția', 'Ctrl+Shift+I', 'invertSel'], ['Selectează tot de pe stratul curent', '', 'selLayer'], ['Selectează formele din interior', '', 'selInside'], ['Selectează formele mai mici', '', 'selSmaller'], '-', ['Șterge duplicatele', 'Alt+D', 'delDup'],
@@ -90,7 +90,7 @@
   const CMD = {
     new: async () => { if (S.objects.length && S.dirty && !(await ui.confirmAsk('Începi un proiect nou?', 'Modificările nesalvate se pierd.', 'Proiect nou', true))) return; LC.pushUndo(); S.objects = []; S.sel = []; S.layers = {}; S.layerOrder = []; S.fileName = 'proiect'; S.fileHandle = null; S.filePath = null; S.named = false; S.dirty = false; LC.refresh(); },
     open: async () => { const EF = window.electronFiles; if (EF && EF.openDialog) { if (S.dirty && S.objects.length && !(await ui.confirmAsk('Deschizi alt proiect?', 'Modificările nesalvate din proiectul curent se pierd.', 'Deschide', true))) return; const r = await EF.openDialog(window.LC_LANG === 'en'); if (!r) return; if (r.error) return LC.toast('Nu pot deschide: ' + r.error, 5000); return openProject(new File([r.data], r.name), r.path); } $('fileOpen').click(); }, save: () => saveProject(false), saveAs: () => saveProject(true), import: () => $('fileImport').click(),
-    exportSvg, saveGcode, runFile: () => $('fileGcode').click(), device: deviceDialog, optimize: optimizeDialog,
+    exportSvg, saveGcode, runFile: () => $('fileGcode').click(), device: deviceDialog, optimize: optimizeDialog, cursorSet: cursorDialog,
     undo: LC.undo, redo: LC.redo, cut: LC.cut, copy: LC.copy, paste: () => pasteSmart(), pasteInPlace: () => LC.paste(true), duplicate: LC.duplicate, delete: LC.del,
     selectAll: LC.selectAll, invertSel: () => { S.sel = S.objects.filter(o => !S.sel.includes(o.id)).map(o => o.id); LC.refresh(); },
     selLayer: () => { S.sel = S.objects.filter(o => o.layer === S.curLayer).map(o => o.id); LC.refresh(); },
@@ -118,7 +118,7 @@
     toggleSnap: () => { S.snap = !S.snap; $('snapChk').checked = S.snap; LC.save('snap', S.snap); },
     shortcuts: shortcutsDialog, about: () => modal(`<div style="text-align:center"><img src="logo.png" style="width:150px;background:#fff;border-radius:18px;padding:10px"></div><h2 style="text-align:center">BurnCraft Studio ${ui.VERSION}</h2><p>Program de proiectare și control pentru lasere cu GRBL (iKier K1 Pro, Sculpfun iCube și altele).</p><p class="muted">Realizat pentru Palatul Copiilor Timișoara.</p><div class="actions"><button data-close>OK</button></div>`),
   };
-  ui.VERSION = '3.7.3';
+  ui.VERSION = '3.7.4';
   ui.MENUS = MENUS; ui.CMD = CMD; ui.run = c => run(c); ui.closeMenu = () => closeMenu();
   async function pasteSmart() {
     try {
@@ -664,6 +664,40 @@
       </div><p class="small muted">Ordinea straturilor este cea din tabelul Tăieri/Straturi.</p><div class="actions"><button data-close>Renunță</button><button class="accent" id="oOk">OK</button></div>`, close => {
       $('oOk').onclick = () => { Object.assign(o, { innerFirst: chk('oIn'), nearest: chk('oNe'), bestStart: chk('oBs'), returnHome: chk('oRh') }); LC.save('optimize', o); close(); updateEstimate(); };
     });
+  }
+
+  // ---------------- setări cursor: stil, culoare, contur, mărime, linii de ghidaj ----------------
+  function cursorDialog() {
+    const old = Object.assign({}, S.cursor); let c = Object.assign({}, S.cursor);
+    const PRE = [['Negru', '#000000', '#ffffff'], ['Alb', '#ffffff', '#000000'], ['Roșu', '#e5383b', '#ffffff'], ['Albastru', '#2d7ff9', '#ffffff'], ['Verde', '#18a058', '#ffffff'], ['Portocaliu', '#f28c28', '#000000'], ['Mov', '#8e44ad', '#ffffff'], ['Galben', '#ffd60a', '#000000']];
+    modal(`<h2>Setări cursor</h2>
+      <div class="curPrev"><div class="cpL"></div><div class="cpD"></div></div>
+      <div class="form">
+        <label>Stil</label><div class="seg2"><button data-st="bc">BurnCraft (vizibil pe orice fundal)</button><button data-st="win">Cursoarele Windows</button></div>
+        <label>Culori gata făcute</label><div class="curSw">${PRE.map(([n, a, b], i) => `<button data-pre="${i}" title="${n}" style="background:${a};box-shadow:inset 0 0 0 3px ${b}"></button>`).join('')}</div>
+        <label>Culoare cursor</label><input type="color" id="cuCol">
+        <label>Culoare contur</label><input type="color" id="cuOut">
+        <label>Mărime</label><div class="curSz"><input type="range" id="cuSize" min="20" max="64" step="4"><span id="cuSizeV"></span></div>
+        <label>Linii de ghidaj pe toată zona</label><input type="checkbox" id="cuGd">
+        <label>Culoare linii de ghidaj</label><input type="color" id="cuGdc">
+      </div>
+      <p class="small muted">Liniile de ghidaj urmăresc cursorul pe toată zona de lucru, ca să aliniezi ușor formele. Modificările se văd imediat.</p>
+      <div class="actions"><button id="cuReset">Implicit</button><span style="flex:1"></span><button data-close>Renunță</button><button class="accent" id="cuOk">OK</button></div>`, close => {
+      const sync = () => {
+        document.querySelectorAll('[data-st]').forEach(b => b.classList.toggle('on', b.dataset.st === c.style));
+        $('cuCol').value = c.color; $('cuOut').value = c.outline; $('cuSize').value = c.size; $('cuSizeV').textContent = c.size + ' px'; $('cuGd').checked = !!c.guides; $('cuGdc').value = c.guideColor;
+        const custom = c.style !== 'win';['cuCol', 'cuOut', 'cuSize'].forEach(id => $(id).disabled = !custom); document.querySelectorAll('[data-pre]').forEach(b => b.disabled = !custom);
+        const prev = custom ? ['cross', 'move', 'bend'].map(k => `<span>${LC.curSvg(k, c)}</span>`).join('') : '<span class="small">cursoarele standard Windows</span>';
+        document.querySelectorAll('.curPrev > div').forEach(d => d.innerHTML = prev);
+        LC.setCursorPrefs(c); };
+      document.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { c.style = b.dataset.st; sync(); });
+      document.querySelectorAll('[data-pre]').forEach(b => b.onclick = () => { const p = PRE[+b.dataset.pre]; c.color = p[1]; c.outline = p[2]; sync(); });
+      $('cuCol').oninput = () => { c.color = $('cuCol').value; sync(); }; $('cuOut').oninput = () => { c.outline = $('cuOut').value; sync(); };
+      $('cuSize').oninput = () => { c.size = +$('cuSize').value; sync(); }; $('cuGd').onchange = () => { c.guides = $('cuGd').checked; sync(); }; $('cuGdc').oninput = () => { c.guideColor = $('cuGdc').value; sync(); };
+      $('cuReset').onclick = () => { c = Object.assign({}, LC.CUR_DEF); sync(); };
+      $('cuOk').onclick = () => { LC.setCursorPrefs(c); close(); LC.toast('Cursor salvat'); };
+      sync();
+    }, () => LC.setCursorPrefs(old));
   }
 
   // ---------------- fereastră de întrebare în stilul aplicației (în loc de confirm / prompt ale Windows) ----------------
@@ -1284,6 +1318,7 @@
     zoomSel: ['Zoom pe selecție', '', 'Mărește exact pe formele selectate.', ['Util când lucrezi la o piesă mică']],
     camTab: ['Cameră', '', 'Deschide fereastra camerei, ca să vezi materialul de pe masa laserului.', ['Ai nevoie de o cameră USB montată deasupra laserului']],
     device: ['Setări dispozitiv', '', 'Spui programului ce laser ai: mărimea zonei, viteza maximă, puterea maximă.', ['Alege profilul: iKier K1 Pro sau Sculpfun iCube', 'Pentru alt laser GRBL scrii dimensiunile mesei', 'Aici setezi și unde e originea (colțul 0,0)']],
+    cursorSet: ['Setări cursor', '', 'Alegi cum arată cursorul pe zona de lucru: culoare, contur, mărime și linii de ghidaj.', ['Contur de altă culoare = se vede și pe alb, și pe negru', 'Liniile de ghidaj te ajută să aliniezi forme']],
     optimize: ['Setări optimizare', '', 'Stabilește ordinea în care laserul taie formele.', ['Întâi interiorul, apoi exteriorul, ca piesa să nu cadă înainte', 'Cel mai apropiat drum = timp mai scurt', 'Poți alege punctul de start cel mai bun']],
     grbl: ['Setări GRBL ($$)', '', 'Citește și modifică setările interne ale plăcii laserului.', ['Laserul trebuie să fie conectat', 'Schimbă doar dacă știi ce face fiecare setare', '$30 = puterea maximă, $32 = modul laser']],
     group: ['Grupează', 'Ctrl+G', 'Leagă formele selectate, ca să se miște împreună.', ['Clic pe o formă din grup selectează tot grupul', 'Alt + clic = o singură formă din grup']],

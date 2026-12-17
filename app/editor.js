@@ -298,6 +298,8 @@ const LC = window.LC = {};
     if (penPts && penPts.length) { ctx.strokeStyle = PALETTE[S.curLayer]; ctx.lineWidth = 1.5; ctx.beginPath(); penPts.forEach((q, i) => { const [x, y] = w2s(q[0], q[1]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); if (hoverPt) { const [x, y] = w2s(hoverPt[0], hoverPt[1]); ctx.lineTo(x, y); } ctx.stroke(); }
     if (S.closeHint && ((penPts && penPts.length) || S.tool === 'node')) { const [x, y] = w2s(S.closeHint[0], S.closeHint[1]); ctx.strokeStyle = '#2fa84f'; ctx.fillStyle = 'rgba(47,168,79,.25)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#2fa84f'; ctx.font = '600 12px Segoe UI, Arial'; ctx.fillText('închide forma', x + 13, y - 10); }
     if (dragState && dragState.create) { const d = dragState; const p = shapeFromDrag(d); if (p) { ctx.strokeStyle = PALETTE[S.curLayer]; ctx.beginPath(); p.forEach(pp => { pp.pts.forEach((q, i) => { const [x, y] = w2s(q[0], q[1]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.closePath(); }); ctx.stroke(); } }
+    // linii de ghidaj ale cursorului pe toată zona de lucru (Setări cursor)
+    if (S.cursor.guides && LC._mPos && !S.preview) { const [mx, my] = LC._mPos, r = cv.getBoundingClientRect(); ctx.save(); ctx.strokeStyle = S.cursor.guideColor; ctx.globalAlpha = .75; ctx.lineWidth = 1; ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.moveTo(0, my + .5); ctx.lineTo(r.width, my + .5); ctx.moveTo(mx + .5, 0); ctx.lineTo(mx + .5, r.height); ctx.stroke(); ctx.restore(); }
     // origine utilizator
     if (S.userOrigin) { const [x, y] = w2s(S.userOrigin[0], S.userOrigin[1]); ctx.strokeStyle = '#2fa84f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 8, y); ctx.lineTo(x + 8, y); ctx.moveTo(x, y - 8); ctx.lineTo(x, y + 8); ctx.stroke(); }
     if (S.measure) { const [a, b] = w2s(...S.measure.p0), [c, d] = w2s(...S.measure.p1); ctx.strokeStyle = '#d02020'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 3]); ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke(); ctx.setLineDash([]);
@@ -389,14 +391,22 @@ const LC = window.LC = {};
   }
   const groupMembers = o => o.group ? S.objects.filter(x => x.group === o.group).map(x => x.id) : [o.id];
   // ---------------- editare noduri (Bezier) ----------------
-  // cursoare desenate de noi (negru cu contur alb): cele din Windows („inversate”) apar albe / invizibile pe unele PC-uri
+  // cursoare desenate de noi (implicit negru cu contur alb – cele din Windows apar albe / invizibile pe unele PC-uri)
+  // se pot personaliza din Fișier → Setări cursor: stil, culoare, contur, mărime, linii de ghidaj
+  const CUR_DEF = { style: 'bc', color: '#000000', outline: '#ffffff', size: 32, guides: false, guideColor: '#2d7ff9' };
+  S.cursor = Object.assign({}, CUR_DEF, LC.store('cursor', {}));
   const CURS = {
-    cross: ['<path d="M16 2v11M16 19v11M2 16h11M19 16h11" stroke="#fff" stroke-width="4" stroke-linecap="square"/><path d="M16 2v11M16 19v11M2 16h11M19 16h11" stroke="#000" stroke-width="1.6"/><circle cx="16" cy="16" r="1.4" fill="#000" stroke="#fff" stroke-width="1"/>', 16, 16, 'crosshair'],
-    move: ['<path d="M16 2l5 5h-3.5v7h7V10.5l5 5.5-5 5.5V18h-7v7H21l-5 5-5-5h3.5v-7h-7v3.5L2 16l5.5-5.5V14h7V7H11z" fill="#000" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>', 16, 16, 'move'],
-    bend: ['<path d="M3 2v19l4.5-4.3 3 7 3-1.3-3-6.8H17z" fill="#000" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/><path d="M16 27c3-6 6 0 9-6s5-2 6-3" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M16 27c3-6 6 0 9-6s5-2 6-3" fill="none" stroke="#2d7ff9" stroke-width="2" stroke-linecap="round"/>', 3, 2, 'copy'],
+    cross: (c, o) => `<path d="M16 2v11M16 19v11M2 16h11M19 16h11" stroke="${o}" stroke-width="4" stroke-linecap="square"/><path d="M16 2v11M16 19v11M2 16h11M19 16h11" stroke="${c}" stroke-width="1.6"/><circle cx="16" cy="16" r="1.4" fill="${c}" stroke="${o}" stroke-width="1"/>`,
+    move: (c, o) => `<path d="M16 2l5 5h-3.5v7h7V10.5l5 5.5-5 5.5V18h-7v7H21l-5 5-5-5h3.5v-7h-7v3.5L2 16l5.5-5.5V14h7V7H11z" fill="${c}" stroke="${o}" stroke-width="1.6" stroke-linejoin="round"/>`,
+    bend: (c, o) => `<path d="M3 2v19l4.5-4.3 3 7 3-1.3-3-6.8H17z" fill="${c}" stroke="${o}" stroke-width="1.5" stroke-linejoin="round"/><path d="M16 27c3-6 6 0 9-6s5-2 6-3" fill="none" stroke="${o}" stroke-width="4" stroke-linecap="round"/><path d="M16 27c3-6 6 0 9-6s5-2 6-3" fill="none" stroke="#2d7ff9" stroke-width="2" stroke-linecap="round"/>`,
   };
-  const curCache = {};
-  LC.cur = k => curCache[k] || (curCache[k] = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32">${CURS[k][0]}</svg>`)}") ${CURS[k][1]} ${CURS[k][2]}, ${CURS[k][3]}`);
+  const HOT = { cross: [16, 16], move: [16, 16], bend: [3, 2] }, NATIVE = { cross: 'crosshair', move: 'move', bend: 'copy' };
+  let curCache = {};
+  LC.curSvg = (k, c = S.cursor) => `<svg xmlns="http://www.w3.org/2000/svg" width="${c.size}" height="${c.size}" viewBox="0 0 32 32">${CURS[k](c.color, c.outline)}</svg>`;
+  LC.cur = k => { const c = S.cursor; if (c.style === 'win') return NATIVE[k]; if (curCache[k]) return curCache[k];
+    const f = c.size / 32; return (curCache[k] = `url("data:image/svg+xml,${encodeURIComponent(LC.curSvg(k))}") ${Math.round(HOT[k][0] * f)} ${Math.round(HOT[k][1] * f)}, ${NATIVE[k]}`); };
+  LC.setCursorPrefs = p => { S.cursor = Object.assign({}, CUR_DEF, p); curCache = {}; LC.save('cursor', S.cursor); cv.style.cursor = S.tool === 'select' ? 'default' : LC.cur('cross'); LC.draw(); };
+  LC.CUR_DEF = CUR_DEF;
   const LINK_EPS = 1e-3;
   const NE = (() => {
     let hov = null, sel = null;
@@ -672,6 +682,7 @@ const LC = window.LC = {};
   window.addEventListener('mousemove', e => {
     const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, p = s2w(mx, my);
     if (e.target === cv || dragState) { const f = LC.ui && LC.ui.uf ? LC.ui.uf() : 1, u = LC.ui && LC.ui.units ? LC.ui.units() : 'mm'; $('stCursor').textContent = `X: ${(p[0] / f).toFixed(u === 'in' ? 3 : 2)}  Y: ${(p[1] / f).toFixed(u === 'in' ? 3 : 2)} ${u}`; }
+    if (S.cursor.guides) { const inCv = e.target === cv || !!dragState; const nm = inCv ? [mx, my] : null; if (String(nm) !== String(LC._mPos)) { LC._mPos = nm; LC.draw(); } }
     if (!dragState && e.target === cv && S.tool === 'node') NE.hover(p);
     if (!dragState && e.target === cv && S.tool === 'trim') { cancelAnimationFrame(LC._tr); LC._tr = requestAnimationFrame(() => LC.trimHover(p)); }
     if (S.tool === 'tpr') { LC.tprMove(p, e); if (LC.tprState() && LC.tprState().step < 2) { snapP(p, e); LC.draw(); } }

@@ -376,3 +376,13 @@ body.lowPower #tip .pb i { animation: tipBar 2s linear forwards !important; }
 #toolbar > .tgroup[data-g^="numbar"] { gap: 8px; padding: 0 4px; }
 
 .cr.zr { cursor: default; } .cr.zr:hover { background: transparent; } .cr.zr input[type=range] { flex: 1; accent-color: var(--accent); min-width: 120px; } .cr.zr b { width: 18px; text-align: right; color: #4fc3f7; }
+
+/* setări cursor */
+.curPrev { display: flex; height: 76px; margin: 4px 0 10px; border: 1px solid #555; border-radius: 4px; overflow: hidden; }
+.curPrev > div { flex: 1; display: flex; align-items: center; justify-content: center; gap: 18px; }
+.curPrev .cpL { background: #fff; color: #333; } .curPrev .cpD { background: #2b2b2b; color: #bbb; }
+.curPrev svg { display: block; }
+.seg2 { display: flex; gap: 4px; } .seg2 button { flex: 1; } .seg2 button.on { background: #2d7ff9; border-color: #2d7ff9; color: #fff; }
+.curSw { display: flex; gap: 6px; flex-wrap: wrap; } .curSw button { width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 1px solid #777; }
+.curSw button:disabled, .form input:disabled { opacity: .35; }
+.curSz { display: flex; align-items: center; gap: 8px; } .curSz input { flex: 1; }
