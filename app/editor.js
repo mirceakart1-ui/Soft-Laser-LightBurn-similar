@@ -979,6 +979,59 @@ const LC = window.LC = {};
 
   // ---------------- funcții suplimentare (ca în LightBurn) ----------------
   const geoKey = o => o.type === 'image' ? 'img' + o.imgId + [o.cx, o.cy, o.w, o.h, o.rot].map(v => v.toFixed(2)).join() : o.paths.map(p => (p.closed ? 'c' : 'o') + p.pts.map(q => q[0].toFixed(2) + ',' + q[1].toFixed(2)).join(';')).sort().join('|');
+  // contopește liniile care se suprapun (aceeași culoare / strat) într-o singură linie, ca laserul să nu treacă de două ori
+  LC.mergeOverlaps = () => {
+    const pool = (S.sel.length ? LC.selObjs() : S.objects).filter(o => o.type === 'vector' && !o.locked && !o.text);
+    if (!pool.length) { LC.toast('Nu sunt linii de contopit'); return; }
+    const TOL = 0.02, AT = 0.002, KEY = q => Math.round(q[0] / TOL) + ',' + Math.round(q[1] / TOL);
+    let removed = 0, merges = 0; const repl = [];
+    const byLayer = new Map(); pool.forEach(o => { if (!byLayer.has(o.layer)) byLayer.set(o.layer, []); byLayer.get(o.layer).push(o); });
+    for (const [layer, objs] of byLayer) {
+      const segs = [];
+      objs.forEach((o, oi) => o.paths.forEach((pa, pi) => { const P = pa.pts, n = P.length, m = pa.closed ? n : n - 1;
+        for (let i = 0; i < m; i++) { const a = P[i], b = P[(i + 1) % n], L = Geo.dist(a, b); if (L < 1e-6) continue;
+          let th = Math.atan2(b[1] - a[1], b[0] - a[0]); if (th < 0) th += Math.PI; if (th >= Math.PI - AT) th -= Math.PI;
+          const u = [Math.cos(th), Math.sin(th)], d = -u[1] * a[0] + u[0] * a[1];
+          segs.push({ a, b, L, th, u, d, oi, pi, t0: Math.min(u[0] * a[0] + u[1] * a[1], u[0] * b[0] + u[1] * b[1]), t1: Math.max(u[0] * a[0] + u[1] * a[1], u[0] * b[0] + u[1] * b[1]) }); } }));
+      segs.sort((p, q) => p.th - q.th || p.d - q.d);
+      const hit = new Set(), newSegs = [];
+      // grupăm segmentele de pe aceeași dreaptă (unghi + distanță), apoi unim intervalele care se suprapun
+      for (let i = 0; i < segs.length;) { let j = i + 1; while (j < segs.length && segs[j].th - segs[j - 1].th < AT && Math.abs(segs[j].d - segs[j - 1].d) < TOL) j++;
+        if (j - i > 1) { const G = segs.slice(i, j).sort((p, q) => p.t0 - q.t0), ref = G[0];
+          let cur = [G[0]], hi = G[0].t1;
+          const flush = () => { if (cur.length > 1 && cur.some((s, k) => k && s.t0 < Math.max(...cur.slice(0, k).map(z => z.t1)) - TOL)) {
+              const lo = cur[0].t0, top = Math.max(...cur.map(s => s.t1)), sum = cur.reduce((s, z) => s + z.L, 0); removed += sum - (top - lo); merges++;
+              cur.forEach(s => hit.add(s)); const n = [-ref.u[1], ref.u[0]], pt = t => [n[0] * ref.d + ref.u[0] * t, n[1] * ref.d + ref.u[1] * t]; newSegs.push([pt(lo), pt(top)]); } };
+          for (let k = 1; k < G.length; k++) { if (G[k].t0 <= hi + TOL) { cur.push(G[k]); hi = Math.max(hi, G[k].t1); } else { flush(); cur = [G[k]]; hi = G[k].t1; } }
+          flush(); }
+        i = j; }
+      if (!hit.size) continue;
+      // căile atinse se refac din segmente; celelalte rămân neschimbate (cu curbele lor)
+      const touched = new Set([...hit].map(s => s.oi + ':' + s.pi)), keep = [], edges = newSegs.slice();
+      segs.forEach(s => { if (!hit.has(s) && touched.has(s.oi + ':' + s.pi)) edges.push([s.a, s.b]); });
+      objs.forEach((o, oi) => o.paths.forEach((pa, pi) => { if (!touched.has(oi + ':' + pi)) keep.push(pa); }));
+      // înlănțuim segmentele în linii continue
+      const adj = new Map(), used = new Array(edges.length).fill(false), add = (k, i) => { if (!adj.has(k)) adj.set(k, []); adj.get(k).push(i); };
+      edges.forEach(([a, b], i) => { add(KEY(a), i); add(KEY(b), i); });
+      const walk = (start, startKey) => { const pts = [start]; let k = startKey;
+        for (;;) { const nx = (adj.get(k) || []).find(i => !used[i]); if (nx == null) break; used[nx] = true; const [a, b] = edges[nx], fwd = KEY(a) === k, q = fwd ? b : a; pts.push(q); k = KEY(q); }
+        return pts; };
+      const out = [];
+      const ends = [...adj.entries()].filter(([, l]) => l.length !== 2).map(([k]) => k);
+      for (const k of ends) for (const i of adj.get(k)) if (!used[i]) { const [a, b] = edges[i], s = KEY(a) === k ? a : b; out.push({ closed: false, pts: walk(s, k) }); }
+      edges.forEach(([a], i) => { if (!used[i]) { const pts = walk(a, KEY(a)); const closed = pts.length > 3 && KEY(pts[0]) === KEY(pts[pts.length - 1]); if (closed) pts.pop(); out.push({ closed, pts }); } });
+      // scoatem punctele de pe linie dreaptă (noduri inutile)
+      out.forEach(p => { const P = p.pts; if (P.length < 3) return; const r = [P[0]];
+        for (let i = 1; i < P.length - 1; i++) { const a = r[r.length - 1], b = P[i], c = P[i + 1]; const cr = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); if (Math.abs(cr) > 1e-4 * (Geo.dist(a, c) || 1) || (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]) < 0) r.push(b); }
+        r.push(P[P.length - 1]); p.pts = r; });
+      repl.push({ objs, layer, paths: keep.concat(out.filter(p => p.pts.length > 1)) });
+    }
+    if (!repl.length) { LC.toast('Nu am găsit linii suprapuse de aceeași culoare'); return; }
+    LC.pushUndo(); const ids = [];
+    repl.forEach(r => { S.objects = S.objects.filter(o => !r.objs.includes(o)); const o = LC.addObj({ type: 'vector', layer: r.layer, paths: r.paths }, false); ids.push(o.id); });
+    S.sel = ids; LC.refresh();
+    LC.toast(`Linii contopite · ${removed.toFixed(1)} mm de linie dublă eliminată (laserul nu mai trece de două ori)`, 5000);
+  };
   LC.deleteDuplicates = () => {
     const pool = S.sel.length ? LC.selObjs() : S.objects; const seen = new Set(), dup = []; let paths = 0;
     pool.forEach(o => { const k = o.layer + ':' + geoKey(o); if (seen.has(k)) dup.push(o); else seen.add(k); });

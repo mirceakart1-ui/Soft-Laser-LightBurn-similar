@@ -481,6 +481,12 @@ const LANG_EN = {
 'Portocaliu': 'Orange',
 'Mov': 'Purple',
 'Galben': 'Yellow',
+'Contopește liniile suprapuse': 'Merge overlapping lines',
+'Liniile de aceeași culoare care stau una peste alta devin o singură linie, ca laserul să nu taie de două ori în același loc.': 'Lines of the same color lying on top of each other become a single line, so the laser does not cut the same place twice.',
+'Fără selecție: lucrează pe tot desenul': 'No selection: works on the whole drawing',
+'Liniile de culori diferite nu se amestecă': 'Lines of different colors are not mixed',
+'Nu sunt linii de contopit': 'No lines to merge',
+'Nu am găsit linii suprapuse de aceeași culoare': 'No overlapping lines of the same color found',
 // meniuri și bare
 'Fișier': 'File', 'Editare': 'Edit', 'Unelte': 'Tools', 'Aranjare': 'Arrange', 'Unelte laser': 'Laser tools', 'Vizualizare': 'View', 'Fereastră': 'Window', 'Limbă': 'Language', 'Ajutor': 'Help',
 'Nou': 'New', 'Proiect nou': 'New project', 'Deschide': 'Open', 'Salvează proiectul ca…': 'Save project as…', 'Selectează': 'Select', 'Linii': 'Line', 'Linie': 'Line', 'Text': 'Text', 'Noduri': 'Nodes', 'Foarfecă': 'Scissors', 'Poziționare': 'Position', 'Offset': 'Offset', 'Scade': 'Subtract',

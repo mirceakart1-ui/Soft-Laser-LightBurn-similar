@@ -46,7 +46,7 @@
       ['Setări dispozitiv…', '', 'device'], ['Setări optimizare…', '', 'optimize'], ['Setări cursor…', '', 'cursorSet'], '-', ['Asociază fișierele .bcs cu BurnCraft Studio', '', 'assoc'], ['Deschide DXF / SVG direct cu BurnCraft Studio…', '', 'defaultApps']],
     edit: [['Anulează', 'Ctrl+Z', 'undo'], ['Refă', 'Ctrl+Y', 'redo'], '-', ['Decupează', 'Ctrl+X', 'cut'], ['Copiază', 'Ctrl+C', 'copy'], ['Lipește', 'Ctrl+V', 'paste'],
       ['Lipește pe loc', 'Alt+V', 'pasteInPlace'], ['Duplică', 'Ctrl+D', 'duplicate'], ['Șterge', 'Del', 'delete'], '-', ['Selectează tot', 'Ctrl+A', 'selectAll'],
-      ['Inversează selecția', 'Ctrl+Shift+I', 'invertSel'], ['Selectează tot de pe stratul curent', '', 'selLayer'], ['Selectează formele din interior', '', 'selInside'], ['Selectează formele mai mici', '', 'selSmaller'], '-', ['Șterge duplicatele', 'Alt+D', 'delDup'],
+      ['Inversează selecția', 'Ctrl+Shift+I', 'invertSel'], ['Selectează tot de pe stratul curent', '', 'selLayer'], ['Selectează formele din interior', '', 'selInside'], ['Selectează formele mai mici', '', 'selSmaller'], '-', ['Șterge duplicatele', 'Alt+D', 'delDup'], ['Contopește liniile suprapuse', 'Alt+M', 'mergeOver'],
       ['Închide traseele', '', 'closePaths'], ['Unește automat traseele', 'Alt+J', 'autoJoin'], ['Optimizează forma (simplificare)', '', 'simplify'], ['Rupe la nodul selectat', 'B', 'breakNode']],
     tools: [['Selecție', 'Esc', 'tool:select'], ['Editare noduri', 'Ctrl+`', 'tool:node'], ['Linii', 'Ctrl+L', 'tool:line'], ['Dreptunghi', 'Ctrl+R', 'tool:rect'], ['Elipsă', 'Ctrl+E', 'tool:ellipse'],
       ['Poligon', '', 'tool:polygon'], ['Opțiuni poligon / stea…', '', 'polyOpts'], ['Text', 'Ctrl+T', 'tool:text'], ['Foarfecă (Trim)', 'Ctrl+Shift+T', 'tool:trim'], '-', ['Offset forme…', 'Alt+O', 'offset'], ['Sudează', 'Ctrl+W', 'weld'], ['Scade', 'Ctrl+-', 'subtract'],
@@ -100,7 +100,7 @@
       if (txt.length) { LC.pushUndo(); txt.forEach(o => { delete o.text; delete o.tm; delete o.shape; }); LC.refresh(); LC.toast(txt.length + ' obiect(e) convertite în traseu (noduri editabile)'); }
       if (img.length) { S.sel = [img[0].id]; LC.refresh(); traceDialog(); return; }
       if (!txt.length) LC.toast('Formele selectate sunt deja contururi (trasee)'); },
-    selInside: LC.selectInside, selSmaller: LC.selectSmaller, delDup: LC.deleteDuplicates, mirrorLine: LC.mirrorAcrossLine, twoPoint: LC.startTwoPoint,
+    selInside: LC.selectInside, selSmaller: LC.selectSmaller, delDup: LC.deleteDuplicates, mergeOver: LC.mergeOverlaps, mirrorLine: LC.mirrorAcrossLine, twoPoint: LC.startTwoPoint,
     dockL: () => LC.dock('left'), dockR: () => LC.dock('right'), dockU: () => LC.dock('up'), dockD: () => LC.dock('down'), qr: qrDialog,
     nest: async () => { const g = parseFloat(await ui.promptAsk('Spațiu între piese (mm):', '2')); if (!isNaN(g)) LC.nest(Math.max(0, g)); },
     defaultApps: () => askDefaultApps(true),
@@ -118,7 +118,7 @@
     toggleSnap: () => { S.snap = !S.snap; $('snapChk').checked = S.snap; LC.save('snap', S.snap); },
     shortcuts: shortcutsDialog, about: () => modal(`<div style="text-align:center"><img src="logo.png" style="width:150px;background:#fff;border-radius:18px;padding:10px"></div><h2 style="text-align:center">BurnCraft Studio ${ui.VERSION}</h2><p>Program de proiectare și control pentru lasere cu GRBL (iKier K1 Pro, Sculpfun iCube și altele).</p><p class="muted">Realizat pentru Palatul Copiilor Timișoara.</p><div class="actions"><button data-close>OK</button></div>`),
   };
-  ui.VERSION = '3.7.4';
+  ui.VERSION = '3.7.5';
   ui.MENUS = MENUS; ui.CMD = CMD; ui.run = c => run(c); ui.closeMenu = () => closeMenu();
   async function pasteSmart() {
     try {
@@ -1242,7 +1242,7 @@
 
   // ---------------- meniu clic dreapta ----------------
   const ctx = document.createElement('div'); ctx.id = 'ctxMenu'; ctx.className = 'hidden'; document.body.appendChild(ctx);
-  const CTXHELP = { 'Noduri la intersecții': 'nodesAtX', 'Decupează': 'cut', 'Copiază': 'copy', 'Lipește': 'paste', 'Duplică': 'duplicate', 'Șterge': 'delete', 'Selectează tot': 'selectAll', 'Grupează': 'group', 'Degrupează': 'ungroup',
+  const CTXHELP = { 'Noduri la intersecții': 'nodesAtX', 'Contopește liniile suprapuse': 'mergeOver', 'Decupează': 'cut', 'Copiază': 'copy', 'Lipește': 'paste', 'Duplică': 'duplicate', 'Șterge': 'delete', 'Selectează tot': 'selectAll', 'Grupează': 'group', 'Degrupează': 'ungroup',
     'Blochează formele selectate': 'lock', 'Deblochează formele selectate': 'unlock', 'Editează nodurile': 'node', 'Oglindire orizontală': 'mirrorH', 'Oglindire verticală': 'mirrorV',
     'Convertește în contur': 'textToPath', 'Convertește în bitmap': 'toBitmap', 'Trasează imaginea (Image Trace)': 'trace', 'Previzualizare': 'preview', 'Arată proprietățile (setări strat)': 'props' };
   const DISWHY = { 'Decupează': 'Selectează întâi o formă (care nu e blocată)', 'Copiază': 'Selectează întâi o formă', 'Duplică': 'Selectează întâi o formă', 'Șterge': 'Selectează întâi o formă (care nu e blocată)',
@@ -1259,7 +1259,7 @@
       it('copy', 'Duplică', 'Ctrl+D', LC.duplicate, has), '-', it('trash', 'Șterge', 'Del', LC.del, has && !anyLocked), '-',
       it('zoomSel', 'Selectează tot', 'Ctrl+A', LC.selectAll), it('group', 'Grupează', 'Ctrl+G', LC.group, sel.length > 1), it('ungroup', 'Degrupează', 'Ctrl+U', LC.ungroup, sel.some(o => o.group)),
       anyLocked ? it('unlock', 'Deblochează formele selectate', '', () => LC.lockSel(false), has) : it('lock', 'Blochează formele selectate', '', () => LC.lockSel(true), has), '-',
-      it('node', 'Editează nodurile', 'Ctrl+`', () => LC.setTool('node'), hasVec), it('node', 'Noduri la intersecții', '', () => run('nodesAtX'), hasVec), it('mirrorH', 'Oglindire orizontală', 'Ctrl+Shift+H', () => LC.mirror('h'), has && !anyLocked), it('mirrorV', 'Oglindire verticală', 'Ctrl+Shift+V', () => LC.mirror('v'), has && !anyLocked),
+      it('node', 'Editează nodurile', 'Ctrl+`', () => LC.setTool('node'), hasVec), it('node', 'Noduri la intersecții', '', () => run('nodesAtX'), hasVec), it('node', 'Contopește liniile suprapuse', 'Alt+M', () => run('mergeOver'), hasVec), it('mirrorH', 'Oglindire orizontală', 'Ctrl+Shift+H', () => LC.mirror('h'), has && !anyLocked), it('mirrorV', 'Oglindire verticală', 'Ctrl+Shift+V', () => LC.mirror('v'), has && !anyLocked),
       it('text', 'Convertește în contur', 'Ctrl+Shift+C', () => run('textToPath'), has), it('trace', 'Convertește în bitmap', 'Ctrl+Shift+B', () => LC.toBitmap(), hasVec), it('trace', 'Trasează imaginea (Image Trace)', 'Alt+T', () => run('trace'), hasImg), '-',
       it('preview', 'Previzualizare', 'Alt+P', () => run('preview')), '-',
       it('gear', 'Arată proprietățile (setări strat)', '', () => { const o = sel[0]; if (o) cutDialog(LC.layer(o.layer)); }, has),
@@ -1318,6 +1318,7 @@
     zoomSel: ['Zoom pe selecție', '', 'Mărește exact pe formele selectate.', ['Util când lucrezi la o piesă mică']],
     camTab: ['Cameră', '', 'Deschide fereastra camerei, ca să vezi materialul de pe masa laserului.', ['Ai nevoie de o cameră USB montată deasupra laserului']],
     device: ['Setări dispozitiv', '', 'Spui programului ce laser ai: mărimea zonei, viteza maximă, puterea maximă.', ['Alege profilul: iKier K1 Pro sau Sculpfun iCube', 'Pentru alt laser GRBL scrii dimensiunile mesei', 'Aici setezi și unde e originea (colțul 0,0)']],
+    mergeOver: ['Contopește liniile suprapuse', 'Alt+M', 'Liniile de aceeași culoare care stau una peste alta devin o singură linie, ca laserul să nu taie de două ori în același loc.', ['Fără selecție: lucrează pe tot desenul', 'Liniile de culori diferite nu se amestecă']],
     cursorSet: ['Setări cursor', '', 'Alegi cum arată cursorul pe zona de lucru: culoare, contur, mărime și linii de ghidaj.', ['Contur de altă culoare = se vede și pe alb, și pe negru', 'Liniile de ghidaj te ajută să aliniezi forme']],
     optimize: ['Setări optimizare', '', 'Stabilește ordinea în care laserul taie formele.', ['Întâi interiorul, apoi exteriorul, ca piesa să nu cadă înainte', 'Cel mai apropiat drum = timp mai scurt', 'Poți alege punctul de start cel mai bun']],
     grbl: ['Setări GRBL ($$)', '', 'Citește și modifică setările interne ale plăcii laserului.', ['Laserul trebuie să fie conectat', 'Schimbă doar dacă știi ce face fiecare setare', '$30 = puterea maximă, $32 = modul laser']],
@@ -1424,7 +1425,7 @@
     const map = c && e.shiftKey ? { t: 'tool:trim', m: 'mirrorLine', c: 'textToPath', b: 'toBitmap', s: 'saveAs', h: 'mirrorH', v: 'mirrorV', i: 'invertSel', a: 'imgAdjust', arrowup: 'toFront', arrowdown: 'toBack' }
       : c ? { '2': 'twoPoint', n: 'new', o: 'open', s: 'save', i: 'import', z: 'undo', y: 'redo', c: 'copy', v: 'paste', x: 'cut', d: 'duplicate', a: 'selectAll', g: 'group', u: 'ungroup', w: 'weld', '-': 'subtract', '*': 'intersect',
         l: 'tool:line', r: 'tool:rect', e: 'tool:ellipse', t: 'tool:text', '`': 'tool:node' }
-      : e.altKey ? { d: 'delDup', p: 'preview', o: 'offset', t: 'trace', v: 'pasteInPlace', b: 'breakApart', j: 'autoJoin', s: 'start', x: 'stop' }
+      : e.altKey ? { m: 'mergeOver', d: 'delDup', p: 'preview', o: 'offset', t: 'trace', v: 'pasteInPlace', b: 'breakApart', j: 'autoJoin', s: 'start', x: 'stop' }
       : { delete: 'delete', backspace: 'delete', f: 'zoomFit', p: 'pageCenter', f1: 'shortcuts', '+': 'zoomIn', '=': 'zoomIn', '-': 'zoomOut', b: 'breakNode' };
     if (map[k]) { e.preventDefault(); run(map[k]); return; }
     const rot = { '.': c ? -45 : -90, ',': c ? 45 : 90, '>': -1.5, '<': 1.5 }[e.key];
