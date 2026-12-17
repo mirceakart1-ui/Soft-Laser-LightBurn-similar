@@ -177,5 +177,47 @@ const Importers = (() => {
     return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsText(file); });
   }
 
-  return { importSVG, importDXF, loadImage, fileToDataURL, fileToText };
+
+  // ---------------- proiecte Bambu Suite (.lac) = arhivă ZIP cu desenul în JSON ----------------
+  async function unzip(buf, want) {
+    const u8 = new Uint8Array(buf), dv = new DataView(buf); let e = u8.length - 22;
+    while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--; if (e < 0) throw new Error('fișierul .lac nu este o arhivă validă');
+    let n = dv.getUint16(e + 10, true), p = dv.getUint32(e + 16, true); const out = {}, dec = new TextDecoder();
+    while (n--) { if (dv.getUint32(p, true) !== 0x02014b50) break;
+      const meth = dv.getUint16(p + 10, true), csz = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+      const name = dec.decode(u8.subarray(p + 46, p + 46 + nl)); p += 46 + nl + xl + cl;
+      if (!want(name)) continue;
+      const lo = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true), raw = u8.subarray(lo, lo + csz);
+      if (meth === 0) out[name] = raw.slice(); else if (meth === 8) out[name] = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); }
+    return out;
+  }
+  async function importLAC(buf) {
+    const F = await unzip(buf, n => /^2D\/(2dmodel|entry)\.json$/.test(n) || /^Metadata2D\/.*\.(json|config)$/.test(n));
+    const J = n => { const k = Object.keys(F).find(x => x === n || x.endsWith(n)); return k ? JSON.parse(new TextDecoder().decode(F[k])) : null; };
+    const model = J('2D/2dmodel.json'); if (!model || !model.canvas_list) throw new Error('nu am găsit desenul în fișierul .lac');
+    const entry = J('2D/entry.json') || {}, settings = J('project_settings.json') || {};
+    const procCfgName = Object.keys(F).find(n => /Process.*\.config$/.test(n)), proc = procCfgName ? J(procCfgName) : {};
+    const canvas = model.canvas_list[0], byId = new Map(); canvas.obj_list.forEach(o => byId.set(o.obj_id, o));
+    const objProc = new Map(); ((settings.canvas_settings || [])[0] || { object_settings: [] }).object_settings.forEach(o => objProc.set(o.obj_id, o));
+    const mx = t => { const v = String(t || '1 0 0 1 0 0').trim().split(/[\s,]+/).map(Number); return { a: v[0], b: v[1], c: v[2], d: v[3], e: v[4], f: v[5] }; };
+    const comps = o => { let c = o.components; if (typeof c === 'string') try { c = JSON.parse(c); } catch (e) { c = []; } return Array.isArray(c) ? c : []; };
+    const items = []; let skipped = 0;
+    const walk = (id, m, proc0, depth) => { const o = byId.get(id); if (!o || depth > 30) return;
+      const ps = objProc.get(id) || proc0; const c = comps(o);
+      if (c.length) { c.forEach(k => walk(k.obj_id, Geo.M.mul(m, mx(k.transform)), ps, depth + 1)); return; }
+      if (!o.path_data) { skipped++; return; }
+      const paths = Geo.xfPaths(Geo.parsePathD(o.path_data), m).map(p => ({ closed: p.closed || !!o.is_closed, pts: p.pts.map(q => [q[0], -q[1]]), nodes: p.nodes ? p.nodes.map(n => ({ p: [n.p[0], -n.p[1]], i: n.i ? [n.i[0], -n.i[1]] : null, o: n.o ? [n.o[0], -n.o[1]] : null, s: n.s })) : undefined }));
+      const rgb = String(o.color || '0 0 0').split(/\s+/).map(Number), hex = '#' + rgb.slice(0, 3).map(v => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, '0')).join('');
+      items.push({ id, name: o.name, color: hex, process: (ps && ps.process_type) || 'LaserLineCut', over: ps, paths: Geo.clean(paths) }); };
+    comps(canvas).forEach(k => walk(k.obj_id, mx(k.transform), null, 0));
+    const MODE = { LaserLineCut: 'line', LaserLineEngrave: 'line', LaserFillEngrave: 'fill', LaserImageEngrave: 'image', LaserPrintThenCut: 'line' };
+    const NAME = { LaserLineCut: 'Tăiere', LaserLineEngrave: 'Gravare linie', LaserFillEngrave: 'Gravare umplere', LaserImageEngrave: 'Gravare imagine', LaserPrintThenCut: 'Tăiere' };
+    const groups = new Map();
+    items.forEach(it => { const k = it.process + '|' + it.color; if (!groups.has(k)) { const P = Object.assign({}, proc[it.process] || {}, it.over || {});
+        groups.set(k, { name: NAME[it.process] || it.process, color: it.color, mode: MODE[it.process] || 'line', speed: P.speed ? Math.round(P.speed * 60) : null, power: P.max_power ?? null, passes: P.number_of_passes || 1, interval: P.scanning_interval || null, items: [] }); }
+      groups.get(k).items.push(it); });
+    const batch = (((settings.canvas_settings || [])[0] || {}).making_batch_list || [])[0] || {};
+    return { title: entry.Title || '', designer: entry.Designer || '', material: batch.material_name || '', groups: [...groups.values()], skipped };
+  }
+  return { importSVG, importDXF, importLAC, loadImage, fileToDataURL, fileToText };
 })();

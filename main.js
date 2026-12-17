@@ -7,7 +7,7 @@ const fs = require('fs');
 const { execFile } = require('child_process');
 
 // ---- deschiderea fișierelor primite din Windows (dublu clic pe .bcs / .lcp, „Deschide cu…”) ----
-const OPENABLE = /\.(bcs|lcp|svg|dxf|png|jpe?g|bmp|gif|webp|gcode|nc|gc|ngc)$/i;
+const OPENABLE = /\.(bcs|lcp|lac|svg|dxf|png|jpe?g|bmp|gif|webp|gcode|nc|gc|ngc)$/i;
 const filesFromArgv = argv => argv.slice(1).filter(a => !a.startsWith('--') && OPENABLE.test(a) && fs.existsSync(a));
 let pendingFiles = filesFromArgv(process.argv);
 let rendererReady = false;
@@ -36,7 +36,7 @@ function registerFileType(force) {
   ];
   // DXF / SVG / G-code: BurnCraft Studio apare recomandat la „Deschide cu” și în Setări → Aplicații implicite
   const appIco = fs.existsSync(path.join(path.dirname(exe), 'burncraft.ico')) ? `"${path.join(path.dirname(exe), 'burncraft.ico')}"` : `"${exe}",0`;
-  for (const [pid, desc, exts] of [['BurnCraft.DXF', 'Desen DXF', ['.dxf']], ['BurnCraft.SVG', 'Desen SVG', ['.svg']], ['BurnCraft.GCode', 'Fișier G-code pentru laser', ['.gcode', '.nc', '.ngc']]]) {
+  for (const [pid, desc, exts] of [['BurnCraft.DXF', 'Desen DXF', ['.dxf']], ['BurnCraft.SVG', 'Desen SVG', ['.svg']], ['BurnCraft.LAC', 'Proiect Bambu Suite', ['.lac']], ['BurnCraft.GCode', 'Fișier G-code pentru laser', ['.gcode', '.nc', '.ngc']]]) {
     cmds.push([base + pid, '/ve', '/d', desc], [base + pid + '\\DefaultIcon', '/ve', '/d', appIco], [base + pid + '\\shell\\open\\command', '/ve', '/d', `"${exe}" "%1"`],
       [base + pid + '\\Application', '/v', 'ApplicationName', 'BurnCraft Studio']);
     for (const x of exts) cmds.push([base + x + '\\OpenWithProgids', '/v', pid, ''], ['HKCU\\Software\\BurnCraft Studio\\Capabilities\\FileAssociations', '/v', x, pid]);
@@ -69,7 +69,7 @@ ipcMain.handle('file-save-dialog', async (e, defName, en) => {
   return r.canceled ? null : r.filePath;
 });
 ipcMain.handle('file-open-dialog', async (e, en) => {
-  const r = await dialog.showOpenDialog(win, { title: en ? 'Open project' : 'Deschide proiect', properties: ['openFile'], filters: [{ name: en ? 'BurnCraft Studio project' : 'Proiect BurnCraft Studio', extensions: ['bcs', 'lcp', 'json'] }] });
+  const r = await dialog.showOpenDialog(win, { title: en ? 'Open project' : 'Deschide proiect', properties: ['openFile'], filters: [{ name: en ? 'BurnCraft Studio project' : 'Proiect BurnCraft Studio', extensions: ['bcs', 'lcp', 'lac', 'json'] }, { name: en ? 'Bambu Suite project' : 'Proiect Bambu Suite', extensions: ['lac'] }] });
   if (r.canceled || !r.filePaths[0]) return null; const p = r.filePaths[0];
   try { return { path: p, name: path.basename(p), data: new Uint8Array(fs.readFileSync(p)) }; } catch (err) { return { error: err.message }; }
 });

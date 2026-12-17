@@ -128,9 +128,9 @@ svg.ic { flex: none; }
 .lrow.dev { grid-template-columns: auto 1fr 1fr; }
 .tog input { display: none; } .tog span { width: 16px; height: 10px; border-radius: 5px; background: #666; display: inline-block; }
 .tog input:checked + span { background: #2fd05f; }
-#jobProgress { height: 18px; background: #1b1b1b; position: relative; overflow: hidden; margin: 6px 0; border: 1px solid #444; }
+#jobProgress { height: 24px; background: #1b1b1b; position: relative; overflow: hidden; margin: 6px 0 8px; border: 1px solid #555; border-radius: 4px; }
 #jobBar { height: 100%; width: 0; background: var(--go); }
-#jobText { position: absolute; inset: 0; text-align: center; line-height: 16px; font-size: 12px; }
+#jobText { position: absolute; inset: 0; text-align: center; line-height: 22px; font-size: 13px; font-weight: 600; text-shadow: 0 1px 2px #000; }
 .ovr { display: flex; gap: 18px; margin-top: 6px; font-size: 12px; } .ovr button { padding: 0 6px; height: 20px; }
 #matList { height: 250px; overflow-y: auto; border: 1px solid #444; background: #2a2a2a; }
 #matList div { padding: 4px 6px; cursor: default; } #matList div.sel { background: #2d5a8a; } #matList div small { color: var(--muted); margin-left: 6px; }
@@ -386,3 +386,11 @@ body.lowPower #tip .pb i { animation: tipBar 2s linear forwards !important; }
 .curSw { display: flex; gap: 6px; flex-wrap: wrap; } .curSw button { width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 1px solid #777; }
 .curSw button:disabled, .form input:disabled { opacity: .35; }
 .curSz { display: flex; align-items: center; gap: 8px; } .curSz input { flex: 1; }
+
+/* test de material: poziția pe masă */
+.mtPos { margin-top: 8px; background: #2c2c2c; border: 1px solid #444; border-radius: 4px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.mtPosHead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+#mtBed { width: 100%; max-width: 380px; height: auto; border-radius: 3px; align-self: center; }
+.mtPosRow { display: flex; align-items: center; gap: 6px; } .mtPosRow input { width: 70px; } .mtPosRow button { flex: 1; }
+
+.lhL { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; } .lhL i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; flex: none; }

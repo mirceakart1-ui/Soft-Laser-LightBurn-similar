@@ -1,6 +1,6 @@
 {
   "name": "burncraft-studio",
-  "version": "3.7.5",
+  "version": "3.7.6",
   "description": "BurnCraft Studio – program de gravură și tăiere laser (GRBL)",
   "main": "main.js",
   "scripts": {

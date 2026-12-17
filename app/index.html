@@ -207,6 +207,7 @@
       <div class="dockbody">
         <div class="ltab" id="ltab-laser">
           <div id="machineState">Deconectat</div>
+          <div id="jobProgress" class="hidden"><div id="jobBar"></div><span id="jobText"></span></div>
           <div class="bigbtns">
             <button id="btnPause"><i data-ic="pause"></i> Pauză</button>
             <button id="btnStop"><i data-ic="stop"></i> Stop</button>
@@ -238,7 +239,6 @@
             <select id="portSel"><option value="">(Alege portul)</option><option value="__scan">Caută port USB…</option></select>
             <select id="ctrlSel"><option>GRBL</option></select>
           </div>
-          <div id="jobProgress" class="hidden"><div id="jobBar"></div><span id="jobText"></span></div>
           <div class="ovr">
             <span>Viteză <b id="ovF">100%</b> <button data-ov="146">−</button><button data-ov="144">100</button><button data-ov="145">+</button></span>
             <span>Putere <b id="ovS">100%</b> <button data-ov="155">−</button><button data-ov="153">100</button><button data-ov="154">+</button></span>
@@ -263,7 +263,7 @@
   <span id="stMsg"></span>
 </div>
 
-<input type="file" id="fileImport" accept=".svg,.dxf,.png,.jpg,.jpeg,.bmp,.gif,.webp,.tif,.tiff,.bcs,.lcp,.gcode,.nc" multiple hidden>
+<input type="file" id="fileImport" accept=".svg,.dxf,.lac,.png,.jpg,.jpeg,.bmp,.gif,.webp,.tif,.tiff,.bcs,.lcp,.gcode,.nc" multiple hidden>
 <input type="file" id="fileOpen" accept=".bcs,.lcp,.json" hidden>
 <input type="file" id="fileGcode" accept=".gcode,.nc,.gc,.ngc,.txt" hidden>
 

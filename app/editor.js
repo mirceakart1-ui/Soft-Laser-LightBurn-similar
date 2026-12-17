@@ -160,6 +160,22 @@ const LC = window.LC = {};
     S.sel = ids;
     return { layers: [...layers], names: byLayerName ? usedNames : null, moved: !fits, big: w > m.w || h > m.h, w, h, objects: items.length, info };
   };
+  // proiect Bambu Suite (.lac): fiecare proces + culoare devine un strat cu setările din proiect; formele rămân separate, grupate
+  LC.placeLAC = r => {
+    const all = r.groups.flatMap(g => g.items.flatMap(it => it.paths)); const b = Geo.bboxPaths(all); if (!b) return null;
+    const m = S.machine, w = b[2] - b[0], h = b[3] - b[1], fits = b[0] >= 0 && b[1] >= 0 && b[2] <= m.w && b[3] <= m.h;
+    const T = fits ? M.tr(0, 0) : M.tr(m.w / 2 - (b[0] + b[2]) / 2, m.h / 2 - (b[1] + b[3]) / 2);
+    const taken = new Set(S.objects.map(o => o.layer)), g = S.nextGroup++, ids = [], layers = [];
+    for (const gr of r.groups) {
+      const [cr, cg, cb] = parseCol(gr.color); let best = -1, bd = Infinity;
+      for (let i = 0; i < 30; i++) { if (taken.has(i)) continue; const [R, G, B] = hexRgb(PALETTE[i]); const d = (cr - R) ** 2 * 0.3 + (cg - G) ** 2 * 0.59 + (cb - B) ** 2 * 0.11; if (d < bd) { bd = d; best = i; } }
+      if (best < 0) best = LC.colorToLayer(gr.color); taken.add(best);
+      const L = LC.layer(best); L.name = gr.name; L.mode = gr.mode === 'image' ? 'line' : gr.mode; if (gr.speed) L.speed = gr.speed; if (gr.power != null) L.power = gr.power; L.passes = gr.passes || 1; if (gr.interval) L.interval = gr.interval;
+      layers.push(best);
+      gr.items.forEach(it => { if (!it.paths.length) return; ids.push(LC.addObj({ type: 'vector', layer: best, paths: Geo.xfPaths(it.paths, T), group: g, name: it.name }, false).id); });
+    }
+    S.sel = ids; return { w, h, moved: !fits, big: w > m.w || h > m.h, objects: ids.length, layers };
+  };
   LC.addImage = async (dataURL, name) => {
     const img = await Importers.loadImage(dataURL);
     const imgId = 'img' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);

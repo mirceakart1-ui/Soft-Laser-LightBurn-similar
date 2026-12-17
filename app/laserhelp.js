@@ -81,12 +81,20 @@
     return { n: objs.length, w: b[2] - b[0], h: b[3] - b[1], b, out: b[0] < -0.01 || b[1] < -0.01 || b[2] > S.machine.w + 0.01 || b[3] > S.machine.h + 0.01 };
   }
   const startTxt = () => ({ abs: 'exact pe poziția de pe ecran', user: 'față de originea utilizator', cur: 'pornind din poziția curentă a capului' })[$('startFrom').value] || '';
+  // estimarea de timp pentru proiectul curent (aceeași ca în bara de jos) + straturile care se vor arde
+  function estTxt() {
+    const e = LC.lastEst; let t;
+    if (!e) t = '<br>⏱ Estimarea se calculează…';
+    else if (e.big) t = '<br>⏱ Pentru imagini mari, timpul îl vezi cu <b>Previzualizare</b>.';
+    else { const end = new Date(Date.now() + e.time * 1000); t = `<br>⏱ Timp estimat: <b>${GCode.fmtTime(e.time)}</b> · gata pe la <b>${String(end.getHours()).padStart(2, '0')}:${String(end.getMinutes()).padStart(2, '0')}</b>`; }
+    const L = LC.usedLayers().filter(x => x.output !== false); if (L.length) t += '<br>' + L.slice(0, 5).map(x => `<span class="lhL"><i style="background:${x.color}"></i>${x.name}: ${x.mode === 'fill' ? 'umplere' : x.mode === 'image' ? 'imagine' : 'linie'} · ${x.speed} mm/min · ${x.power}%${x.passes > 1 ? ' · ' + x.passes + '×' : ''}</span>`).join('<br>') + (L.length > 5 ? `<br>… încă ${L.length - 5} ${L.length - 5 === 1 ? 'strat' : 'straturi'}` : '');
+    return t; }
   function what(key) {
     const con = LC.grbl && LC.grbl.connected, j = jobInfo();
     const need = con ? '' : '<span class="warn">Laserul nu e conectat – alege portul de jos.</span><br>';
     const size = j ? `${fmt(j.w)} × ${fmt(j.h)} mm` : '';
     switch (key) {
-      case 'btnStart': return need + (j ? `Laserul va tăia/grava <b>${j.n} ${j.n === 1 ? 'formă' : 'forme'}</b> (${size}), ${startTxt()}.${j.out ? ' <span class="warn">Atenție: o parte iese din zona de lucru!</span>' : ''} Rulează întâi Cadru.` : 'Nu ai nimic de trimis: desenează sau importă ceva.');
+      case 'btnStart': return need + (j ? `Laserul va tăia/grava <b>${j.n} ${j.n === 1 ? 'formă' : 'forme'}</b> (${size}), ${startTxt()}.${j.out ? ' <span class="warn">Atenție: o parte iese din zona de lucru!</span>' : ''} Rulează întâi Cadru.${estTxt()}` : 'Nu ai nimic de trimis: desenează sau importă ceva.');
       case 'btnFrame': return need + (j ? `Capul se va plimba, <b>cu laserul stins</b>, pe dreptunghiul de ${size}, ${startTxt()}.` : 'Nu ai nimic desenat pentru cadru.');
       case 'btnFrameHull': return need + (j ? `Capul va ocoli <b>conturul exterior</b> al lucrării (${size}), cu laserul stins.` : 'Nu ai nimic desenat pentru cadru.');
       case 'btnPause': return need + 'Lucrarea se oprește pe loc, laserul se stinge. Apasă din nou ca să continue.';

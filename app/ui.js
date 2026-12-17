@@ -42,7 +42,7 @@
   // ---------------- meniuri ----------------
   const MENUS = {
     file: [['Proiect nou', 'Ctrl+N', 'new'], ['Deschide proiect…', 'Ctrl+O', 'open'], ['Salvează proiect', 'Ctrl+S', 'save'], ['Salvează ca…', 'Ctrl+Shift+S', 'saveAs'], '-',
-      ['Importă (SVG, DXF, imagini)…', 'Ctrl+I', 'import'], ['Exportă SVG…', '', 'exportSvg'], ['Salvează G-code…', '', 'saveGcode'], ['Rulează fișier G-code…', '', 'runFile'], '-',
+      ['Importă (SVG, DXF, LAC, imagini)…', 'Ctrl+I', 'import'], ['Exportă SVG…', '', 'exportSvg'], ['Salvează G-code…', '', 'saveGcode'], ['Rulează fișier G-code…', '', 'runFile'], '-',
       ['Setări dispozitiv…', '', 'device'], ['Setări optimizare…', '', 'optimize'], ['Setări cursor…', '', 'cursorSet'], '-', ['Asociază fișierele .bcs cu BurnCraft Studio', '', 'assoc'], ['Deschide DXF / SVG direct cu BurnCraft Studio…', '', 'defaultApps']],
     edit: [['Anulează', 'Ctrl+Z', 'undo'], ['Refă', 'Ctrl+Y', 'redo'], '-', ['Decupează', 'Ctrl+X', 'cut'], ['Copiază', 'Ctrl+C', 'copy'], ['Lipește', 'Ctrl+V', 'paste'],
       ['Lipește pe loc', 'Alt+V', 'pasteInPlace'], ['Duplică', 'Ctrl+D', 'duplicate'], ['Șterge', 'Del', 'delete'], '-', ['Selectează tot', 'Ctrl+A', 'selectAll'],
@@ -89,7 +89,7 @@
   // ---------------- comenzi ----------------
   const CMD = {
     new: async () => { if (S.objects.length && S.dirty && !(await ui.confirmAsk('Începi un proiect nou?', 'Modificările nesalvate se pierd.', 'Proiect nou', true))) return; LC.pushUndo(); S.objects = []; S.sel = []; S.layers = {}; S.layerOrder = []; S.fileName = 'proiect'; S.fileHandle = null; S.filePath = null; S.named = false; S.dirty = false; LC.refresh(); },
-    open: async () => { const EF = window.electronFiles; if (EF && EF.openDialog) { if (S.dirty && S.objects.length && !(await ui.confirmAsk('Deschizi alt proiect?', 'Modificările nesalvate din proiectul curent se pierd.', 'Deschide', true))) return; const r = await EF.openDialog(window.LC_LANG === 'en'); if (!r) return; if (r.error) return LC.toast('Nu pot deschide: ' + r.error, 5000); return openProject(new File([r.data], r.name), r.path); } $('fileOpen').click(); }, save: () => saveProject(false), saveAs: () => saveProject(true), import: () => $('fileImport').click(),
+    open: async () => { const EF = window.electronFiles; if (EF && EF.openDialog) { if (S.dirty && S.objects.length && !(await ui.confirmAsk('Deschizi alt proiect?', 'Modificările nesalvate din proiectul curent se pierd.', 'Deschide', true))) return; const r = await EF.openDialog(window.LC_LANG === 'en'); if (!r) return; if (r.error) return LC.toast('Nu pot deschide: ' + r.error, 5000); if (/\.lac$/i.test(r.name)) return importFiles([new File([r.data], r.name)]); return openProject(new File([r.data], r.name), r.path); } $('fileOpen').click(); }, save: () => saveProject(false), saveAs: () => saveProject(true), import: () => $('fileImport').click(),
     exportSvg, saveGcode, runFile: () => $('fileGcode').click(), device: deviceDialog, optimize: optimizeDialog, cursorSet: cursorDialog,
     undo: LC.undo, redo: LC.redo, cut: LC.cut, copy: LC.copy, paste: () => pasteSmart(), pasteInPlace: () => LC.paste(true), duplicate: LC.duplicate, delete: LC.del,
     selectAll: LC.selectAll, invertSel: () => { S.sel = S.objects.filter(o => !S.sel.includes(o.id)).map(o => o.id); LC.refresh(); },
@@ -118,7 +118,7 @@
     toggleSnap: () => { S.snap = !S.snap; $('snapChk').checked = S.snap; LC.save('snap', S.snap); },
     shortcuts: shortcutsDialog, about: () => modal(`<div style="text-align:center"><img src="logo.png" style="width:150px;background:#fff;border-radius:18px;padding:10px"></div><h2 style="text-align:center">BurnCraft Studio ${ui.VERSION}</h2><p>Program de proiectare și control pentru lasere cu GRBL (iKier K1 Pro, Sculpfun iCube și altele).</p><p class="muted">Realizat pentru Palatul Copiilor Timișoara.</p><div class="actions"><button data-close>OK</button></div>`),
   };
-  ui.VERSION = '3.7.5';
+  ui.VERSION = '3.7.6';
   ui.MENUS = MENUS; ui.CMD = CMD; ui.run = c => run(c); ui.closeMenu = () => closeMenu();
   async function pasteSmart() {
     try {
@@ -746,6 +746,13 @@
           if (r.info.skippedOff) msg += ` · ${r.info.skippedOff} elemente de pe straturi oprite nu au fost importate`;
           if (r.info.skippedText) msg += ` · ${r.info.skippedText} texte DXF ignorate (transformă-le în contur în CAD)`;
           LC.toast(msg, 7000); continue; }
+        if (ext === 'lac') { const lac = await Importers.importLAC(await f.arrayBuffer()); const r = LC.placeLAC(lac); if (!r || !r.objects) throw new Error('fișierul nu conține linii de importat');
+          let msg = `${lac.title || f.name}: ${r.objects} ${r.objects === 1 ? 'formă' : 'forme'}, ${r3(r.w)} × ${r3(r.h)} mm · ${lac.groups.map(g => g.name).join(', ')}`;
+          if (lac.material) msg += ` · material: ${lac.material}`;
+          if (r.big) msg += ' · ⚠ mai mare decât zona de lucru'; else if (r.moved) msg += ' · mutat în centrul zonei';
+          if (lac.skipped) msg += ` · ${lac.skipped} elemente (imagini/text) nu au putut fi importate`;
+          msg += ' · verifică viteza și puterea: sunt cele din Bambu Suite';
+          LC.toast(msg, 9000); continue; }
         if (ext === 'svg') { const ps = Importers.importSVG(await Importers.fileToText(f));
           const ls = LC.placeColored(ps, { name: f.name }); if (ls.length > 1) LC.toast(`${f.name}: ${ls.length} culori → straturile ${ls.map(l => String(l).padStart(2, '0')).join(', ')}`, 4000); else { const b = LC.selBBox(); LC.toast(`Importat: ${f.name} (${r3(b[2] - b[0])} × ${r3(b[3] - b[1])} mm)`); } continue; }
         else if (ext === 'bcs' || ext === 'lcp') { S.undo.pop(); await openProject(f); continue; }
@@ -929,14 +936,15 @@
   $('btnClosePreview').onclick = () => { if (playT) clearInterval(playT); playT = null; LC.clearPreview(); };
   $('pvSave').onclick = saveGcode;
   let estT = null;
+  ui.updateEstimate = () => updateEstimate();
   function updateEstimate() {
     clearTimeout(estT);
     estT = setTimeout(() => {
-      if (!S.objects.length) { $('stEstimate').textContent = ''; return; }
+      LC.lastEst = null; if (!S.objects.length) { $('stEstimate').textContent = ''; return; }
       const imgArea = S.objects.filter(o => o.type === 'image').reduce((a, o) => a + o.w * o.h, 0);
-      if (imgArea > 40000) { $('stEstimate').textContent = '⏱ apasă Previzualizare pentru timp'; return; }
+      if (imgArea > 40000) { $('stEstimate').textContent = '⏱ apasă Previzualizare pentru timp'; LC.lastEst = { big: true }; return; }
       try { const g = GCode.generate({ machine: S.machine, layers: LC.usedLayers(), objects: S.objects.filter(o => (S.layers[o.layer] || {}).output !== false), images: S.images, optimize: S.optimize });
-        $('stEstimate').textContent = '⏱ ' + GCode.fmtTime(g.time); } catch (e) { console.error(e); }
+        $('stEstimate').textContent = '⏱ ' + GCode.fmtTime(g.time); LC.lastEst = { time: g.time, at: Date.now() }; } catch (e) { console.error(e); }
     }, 700);
   }
 
@@ -1162,13 +1170,18 @@
       <label>Număr trepte viteză (coloane)</label><input type="number" id="mtSn" value="${p.sN}" min="1" max="20"><span></span><span></span>
       <label>Mărime pătrat (mm)</label><input type="number" id="mtSize" value="${p.size}"><label>Spațiu (mm)</label><input type="number" id="mtGap" value="${p.gap}">
       <label>Etichete</label><input type="checkbox" id="mtLab" ${p.labels ? 'checked' : ''}><label>Putere / viteză etichete</label><div><input type="number" id="mtLp" value="${p.lPow}" style="width:60px">% <input type="number" id="mtLs" value="${p.lSpd}" style="width:70px"></div>
-      </div><p id="mtInfo" class="small muted"></p></div>
+      </div><p id="mtInfo" class="small muted"></p>
+      <div class="mtPos"><div class="mtPosHead"><b>Poziție pe masă</b><span class="small muted">trage testul pe hartă sau alege mai jos</span></div>
+        <canvas id="mtBed" width="380" height="200"></canvas>
+        <div class="mtPosRow"><label>X</label><input type="number" id="mtPx" step="1"><label>Y</label><input type="number" id="mtPy" step="1"><span class="small muted">mm (colțul stânga-jos)</span></div>
+        <div class="mtPosRow"><button id="mtPosTL">Sus-stânga</button><button id="mtPosC">Centru</button><button id="mtPosL">La laser</button><button id="mtFrame" class="accent">⛶ Cadru</button></div></div></div>
       <div class="mtPrevBox"><div class="mtPrevHead"><span>Cum va arăta pe</span><select id="mtMat"><option value="lemn">Lemn deschis</option><option value="placaj">Placaj</option><option value="mdf">MDF</option><option value="carton">Carton</option><option value="piele">Piele</option><option value="acril">Acril negru</option><option value="ardezie">Ardezie</option></select></div>
         <div id="mtSug" class="mtSug"></div>
         <canvas id="mtCv" width="400" height="400"></canvas><div id="mtHover" class="small muted">Ține mouse-ul pe un pătrat ca să vezi puterea și viteza</div></div></div>
       <div class="actions"><button data-close>Închide</button><button id="mtAdd">Adaugă în proiect</button><button id="mtPrev">Previzualizează</button><button id="mtSave">⤓ G-code</button><button class="go" id="mtRun">▶ Trimite la laser</button></div>`, close => {
+      const pos = { x: p.px ?? null, y: p.py ?? null }; let lastSize = [0, 0];
       const read = () => { const v = { mode: $('mtMode').value, passes: Math.max(1, num('mtPass') | 0), pMin: num('mtPmin'), pMax: num('mtPmax'), pN: Math.max(1, num('mtPn') | 0), interval: num('mtInt') || 0.1,
-        sMin: num('mtSmin'), sMax: num('mtSmax'), sN: Math.max(1, num('mtSn') | 0), size: num('mtSize') || 8, gap: num('mtGap') || 3, labels: chk('mtLab'), lPow: num('mtLp') || 15, lSpd: num('mtLs') || 3000 }; LC.save('matTest', v); return v; };
+        sMin: num('mtSmin'), sMax: num('mtSmax'), sN: Math.max(1, num('mtSn') | 0), size: num('mtSize') || 8, gap: num('mtGap') || 3, labels: chk('mtLab'), lPow: num('mtLp') || 15, lSpd: num('mtLs') || 3000, px: pos.x, py: pos.y }; LC.save('matTest', v); return v; };
       const build = () => {
         const v = read(), layers = [], objects = [], lab = 2.5, top = v.labels ? lab * 2 + 4 : 0, left = v.labels ? lab * 4 + 4 : 0;
         const x0 = 5 + left, yTop = S.machine.h - 5 - top;
@@ -1185,6 +1198,10 @@
           layers.push(L); const x = x0 + c * (v.size + v.gap), y = yTop - 3 - lab - (r + 1) * v.size - r * v.gap;
           objects.push({ type: 'vector', layer: id, paths: Geo.rectPaths(x, y, v.size, v.size) }); id++;
         }
+        // mutăm tot testul cu colțul stânga-jos în poziția aleasă (implicit: sus-stânga pe masă)
+        const bb = LC.unionBBox(objects); lastSize = [bb[2] - bb[0], bb[3] - bb[1]];
+        if (pos.x == null) { pos.x = 5; pos.y = Math.max(0, S.machine.h - 5 - lastSize[1]); }
+        const Tm = M.tr(pos.x - bb[0], pos.y - bb[1]); objects.forEach(o => o.paths = Geo.xfPaths(o.paths, Tm));
         return { machine: S.machine, layers, objects, images: new Map(), optimize: S.optimize };
       };
       const gen = () => { const pr = build(); const g = GCode.generate(pr, {}); $('mtInfo').textContent = `${pr.objects.length - (chk('mtLab') ? 1 : 0)} pătrate · timp estimat ${GCode.fmtTime(g.time)}`; return g; };
@@ -1228,8 +1245,40 @@
         const vmax = S.machine.rapid || s1; s1 = Math.min(s1, vmax); s0 = Math.min(s0, s1); return { p0, p1, s0, s1, low, mode }; };
       const showSug = () => { const g = sugFor(); $('mtSug').innerHTML = `<span>Sugestie ${g.mode === 'line' ? 'tăiere / linie' : 'gravare'} (${g.low ? 'laser mic, ~5 W' : 'laser puternic, ~20 W'}): <b>putere ${g.p0}–${g.p1} %</b>, <b>viteză ${g.s0}–${g.s1} mm/min</b></span><button id="mtSugOk">Aplică</button>`;
         $('mtSugOk').onclick = () => { const g = sugFor(); $('mtPmin').value = g.p0; $('mtPmax').value = g.p1; $('mtSmin').value = g.s0; $('mtSmax').value = g.s1; upd(); LC.toast('Am pus valorile sugerate – ajustează după rezultatul testului'); }; };
-      const upd = () => { gen(); drawPrev(); showSug(); };
-      upd(); $('modalBox').querySelectorAll('input,select').forEach(i => { i.onchange = upd; if (i.type === 'number') i.oninput = upd; });
+      // harta mesei: unde se arde testul; se poate trage cu mouse-ul
+      const bedView = () => { const cv = $('mtBed'), m = S.machine; { const H = Math.round(Math.min(170, 364 * m.h / m.w) + 16); if (cv.height !== H) cv.height = H; } const k = Math.min((cv.width - 16) / m.w, (cv.height - 16) / m.h); return { cv, m, k, ox: (cv.width - m.w * k) / 2, oy: (cv.height + m.h * k) / 2 }; };
+      const drawBed = () => { const { cv, m, k, ox, oy } = bedView(), c = cv.getContext('2d'); c.fillStyle = '#2a2a2a'; c.fillRect(0, 0, cv.width, cv.height);
+        c.fillStyle = '#f4f4f4'; c.fillRect(ox, oy - m.h * k, m.w * k, m.h * k); c.strokeStyle = '#ddd'; c.lineWidth = 1; c.beginPath();
+        for (let x = 0; x <= m.w; x += 50) { c.moveTo(ox + x * k + .5, oy - m.h * k); c.lineTo(ox + x * k + .5, oy); } for (let y = 0; y <= m.h; y += 50) { c.moveTo(ox, oy - y * k + .5); c.lineTo(ox + m.w * k, oy - y * k + .5); } c.stroke();
+        const out = pos.x < 0 || pos.y < 0 || pos.x + lastSize[0] > m.w || pos.y + lastSize[1] > m.h;
+        c.fillStyle = out ? 'rgba(229,56,59,.35)' : 'rgba(45,127,249,.3)'; c.strokeStyle = out ? '#e5383b' : '#2d7ff9'; c.lineWidth = 2;
+        c.fillRect(ox + pos.x * k, oy - (pos.y + lastSize[1]) * k, lastSize[0] * k, lastSize[1] * k); c.strokeRect(ox + pos.x * k, oy - (pos.y + lastSize[1]) * k, lastSize[0] * k, lastSize[1] * k);
+        const st = grbl.status; if (grbl.connected && st && st.wpos) { const x = ox + st.wpos[0] * k, y = oy - st.wpos[1] * k; c.strokeStyle = '#e5383b'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x - 6, y); c.lineTo(x + 6, y); c.moveTo(x, y - 6); c.lineTo(x, y + 6); c.stroke(); }
+        c.fillStyle = '#999'; c.font = '10px Segoe UI, Arial'; c.fillText('0,0', ox + 2, oy - 3);
+        $('mtPx').value = Math.round(pos.x * 10) / 10; $('mtPy').value = Math.round(pos.y * 10) / 10;
+        $('mtFrame').title = out ? 'Testul iese din zona de lucru' : ''; };
+      const setPos = (x, y) => { const m = S.machine; pos.x = Math.round(Math.max(0, Math.min(m.w - lastSize[0], x)) * 10) / 10; pos.y = Math.round(Math.max(0, Math.min(m.h - lastSize[1], y)) * 10) / 10; upd(); };
+      let bedDrag = null;
+      $('mtBed').onmousedown = e => { const { cv, k, ox, oy } = bedView(), r = cv.getBoundingClientRect(), mx = (e.clientX - r.left) * cv.width / r.width, my = (e.clientY - r.top) * cv.height / r.height;
+        const wx = (mx - ox) / k, wy = (oy - my) / k, inside = wx >= pos.x && wx <= pos.x + lastSize[0] && wy >= pos.y && wy <= pos.y + lastSize[1];
+        bedDrag = inside ? { dx: wx - pos.x, dy: wy - pos.y } : { dx: lastSize[0] / 2, dy: lastSize[1] / 2 }; if (!inside) setPos(wx - bedDrag.dx, wy - bedDrag.dy);
+        const mv = ev => { const mx2 = (ev.clientX - r.left) * cv.width / r.width, my2 = (ev.clientY - r.top) * cv.height / r.height; setPos((mx2 - ox) / k - bedDrag.dx, (oy - my2) / k - bedDrag.dy); };
+        const up = () => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); bedDrag = null; };
+        window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up); };
+      $('mtBed').onmousemove = e => { const { cv, k, ox, oy } = bedView(), r = cv.getBoundingClientRect(), wx = ((e.clientX - r.left) * cv.width / r.width - ox) / k, wy = (oy - (e.clientY - r.top) * cv.height / r.height) / k;
+        cv.style.cursor = wx >= pos.x && wx <= pos.x + lastSize[0] && wy >= pos.y && wy <= pos.y + lastSize[1] ? 'move' : 'crosshair'; };
+      $('mtPosTL').onclick = () => setPos(5, S.machine.h - 5 - lastSize[1]);
+      $('mtPosC').onclick = () => setPos((S.machine.w - lastSize[0]) / 2, (S.machine.h - lastSize[1]) / 2);
+      $('mtPosL').onclick = () => { const st = grbl.status; if (!grbl.connected || !st || !st.wpos) return LC.toast('Conectează laserul ca să iau poziția lui'); setPos(st.wpos[0], st.wpos[1]); LC.toast('Testul începe din poziția laserului (colțul stânga-jos)'); };
+      $('mtPx').onchange = () => setPos(num('mtPx'), pos.y); $('mtPy').onchange = () => setPos(pos.x, num('mtPy'));
+      // cadru: laserul parcurge conturul testului (cu fasciculul slab dacă e activat în Setări dispozitiv), fără să închidă fereastra
+      $('mtFrame').onclick = () => { if (!needConn()) return; if (grbl.job) return LC.toast('O lucrare rulează deja');
+        const x0 = r3(pos.x), y0 = r3(pos.y), x1 = r3(pos.x + lastSize[0]), y1 = r3(pos.y + lastSize[1]), pts = [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
+        grbl.send('G90'); if (S.machine.fireEnabled && S.machine.firePower > 0) { grbl.send(`G0 X${x0} Y${y0}`); grbl.send(`M3 S${Math.round(S.machine.sMax * S.machine.firePower / 100)}`); pts.slice(1).forEach(q => grbl.send(`G1 X${q[0]} Y${q[1]} F3000`)); grbl.send('M5 S0'); }
+        else pts.forEach(q => grbl.send(`G0 X${q[0]} Y${q[1]}`));
+        LC.toast(`Cadru test: ${r3(lastSize[0])} × ${r3(lastSize[1])} mm de la X${x0} Y${y0}`); };
+      const upd = () => { gen(); drawPrev(); showSug(); drawBed(); };
+      upd(); $('modalBox').querySelectorAll('input,select').forEach(i => { if (i.id === 'mtPx' || i.id === 'mtPy') return; i.onchange = upd; if (i.type === 'number') i.oninput = upd; });
       $('mtPrev').onclick = () => { const g = gen(); S.preview = { moves: g.moves, pitch: num('mtInt') || 0.1, lines: g.lines, external: true, time: g.time }; S.simPos = 1; $('simSlider').value = 1000; $('simInfo').textContent = 'Test de material · ' + GCode.fmtTime(g.time); $('previewBar').classList.remove('hidden'); close(); LC.draw(); };
       $('mtSave').onclick = () => writeFile('test-material.gcode', gen().lines.join('\n') + '\n', 'text/plain', 'G-code', 'gcode');
       $('mtRun').onclick = () => { if (!needConn()) return; const g = gen(); close(); start(g.lines); };
