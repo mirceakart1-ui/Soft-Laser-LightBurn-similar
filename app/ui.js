@@ -118,7 +118,7 @@
     toggleSnap: () => { S.snap = !S.snap; $('snapChk').checked = S.snap; LC.save('snap', S.snap); },
     shortcuts: shortcutsDialog, about: () => modal(`<div style="text-align:center"><img src="logo.png" style="width:150px;background:#fff;border-radius:18px;padding:10px"></div><h2 style="text-align:center">BurnCraft Studio ${ui.VERSION}</h2><p>Program de proiectare și control pentru lasere cu GRBL (iKier K1 Pro, Sculpfun iCube și altele).</p><p class="muted">Realizat pentru Palatul Copiilor Timișoara.</p><div class="actions"><button data-close>OK</button></div>`),
   };
-  ui.VERSION = '3.7.2';
+  ui.VERSION = '3.7.3';
   ui.MENUS = MENUS; ui.CMD = CMD; ui.run = c => run(c); ui.closeMenu = () => closeMenu();
   async function pasteSmart() {
     try {

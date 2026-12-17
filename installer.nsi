@@ -17,6 +17,7 @@ SetCompressor /SOLID lzma
 !define PROGID "BurnCraft.Proiect"
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\BurnCraft Studio"
 !define THUMB "{6B3F1C2A-8E4D-4C59-9A61-2F7B0C5D8E31}"
+!define WINTHUMB "{C7657C4A-9F68-40fa-A4DF-96BC08EB3551}"
 !define TPKEY "{e357fccd-a995-4576-b01f-234630154e96}"
 !define OLDKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\LaserCerc"
 
@@ -144,10 +145,20 @@ Section "${APP}"
   WriteRegStr HKCU "Software\Classes\CLSID\${THUMB}" "" "BurnCraft Studio – miniatură proiect"
   WriteRegStr HKCU "Software\Classes\CLSID\${THUMB}\InprocServer32" "" "$INSTDIR\BurnCraftThumb.dll"
   WriteRegStr HKCU "Software\Classes\CLSID\${THUMB}\InprocServer32" "ThreadingModel" "Apartment"
-  ; fișierele .bcs sunt imagini PNG: folosim cititorul de miniaturi PNG al Windows (dacă există), altfel pe al nostru
-  ReadRegStr $2 HKCR ".png\ShellEx\${TPKEY}" ""
+  ; fișierele .bcs sunt imagini PNG: folosim cititorul de miniaturi încorporat în Windows (Photo Thumbnail Provider),
+  ; nu pe cel setat pentru .png – acela poate fi al altui program (Affinity, vizualizatoare foto) și refuză alte extensii
+  StrCpy $2 ""
+  SetRegView 64
+  ReadRegStr $3 HKLM "Software\Classes\CLSID\${WINTHUMB}\InprocServer32" ""
+  SetRegView 32
+  StrCmp $3 "" 0 +2
+  ReadRegStr $3 HKCR "CLSID\${WINTHUMB}\InprocServer32" ""
+  StrCmp $3 "" +2 0
+  StrCpy $2 "${WINTHUMB}"
   StrCmp $2 "" 0 +2
   ReadRegStr $2 HKCR "SystemFileAssociations\.png\ShellEx\${TPKEY}" ""
+  StrCmp $2 "" 0 +2
+  ReadRegStr $2 HKCR ".png\ShellEx\${TPKEY}" ""
   StrCmp $2 "" 0 +2
   StrCpy $2 "${THUMB}"
   WriteRegStr HKCU "Software\Classes\.bcs\ShellEx\${TPKEY}" "" "$2"
@@ -214,6 +225,8 @@ Section "${APP}"
 
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
   System::Call 'kernel32::WinExec(t "ie4uinit.exe -show", i 0) i .r0'
+  ; miniaturile vechi (iconițe) din memoria Explorer: le ștergem, se refac singure
+  Delete "$LOCALAPPDATA\Microsoft\Windows\Explorer\thumbcache_*.db"
   SetDetailsPrint textonly
   DetailPrint "Gata! Se pornește BurnCraft Studio…"
   Sleep 900

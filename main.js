@@ -41,16 +41,21 @@ function registerFileType(force) {
       [base + pid + '\\Application', '/v', 'ApplicationName', 'BurnCraft Studio']);
     for (const x of exts) cmds.push([base + x + '\\OpenWithProgids', '/v', pid, ''], ['HKCU\\Software\\BurnCraft Studio\\Capabilities\\FileAssociations', '/v', x, pid]);
   }
+  // miniaturi în Explorer pe orice PC: .bcs e o imagine PNG, citită de cititorul de miniaturi încorporat în Windows
+  // (nu de cel setat pentru .png, care poate fi al altui program și refuză alte extensii)
+  const TP = '\\ShellEx\\{e357fccd-a995-4576-b01f-234630154e96}', WINTHUMB = '{C7657C4A-9F68-40fa-A4DF-96BC08EB3551}';
+  for (const k of ['.bcs', 'SystemFileAssociations\\.bcs', 'BurnCraft.Proiect']) cmds.push([base + k + TP, '/ve', '/d', WINTHUMB]);
+  cmds.push([base + 'BurnCraft.Proiect', '/v', 'TypeOverlay', '']);
   cmds.push(['HKCU\\Software\\BurnCraft Studio\\Capabilities\\FileAssociations', '/v', '.bcs', 'BurnCraft.Proiect'],
     ['HKCU\\Software\\BurnCraft Studio\\Capabilities', '/v', 'ApplicationName', 'BurnCraft Studio'],
     ['HKCU\\Software\\BurnCraft Studio\\Capabilities', '/v', 'ApplicationDescription', 'Program de gravură și tăiere laser (GRBL)'],
     ['HKCU\\Software\\RegisteredApplications', '/v', 'BurnCraft Studio', 'Software\\BurnCraft Studio\\Capabilities']);
   return new Promise(res => {
     const marker = path.join(app.getPath('userData'), 'asociere.txt');
-    try { if (!force && fs.readFileSync(marker, 'utf8') === exe) return res('deja asociat'); } catch (e) {}
+    try { if (!force && fs.readFileSync(marker, 'utf8') === exe + '|3') return res('deja asociat'); } catch (e) {}
     let left = cmds.length, ok = true;
     cmds.forEach(c => execFile('reg', c[1] === '/ve' ? ['add', c[0], '/ve', '/d', c[3], '/f'] : ['add', c[0], '/v', c[2], '/d', c[3], '/f'], err => { if (err) ok = false; if (--left === 0) {
-      if (ok) { try { fs.writeFileSync(marker, exe); } catch (e) {} execFile('ie4uinit.exe', ['-show'], () => {}); }
+      if (ok) { try { fs.writeFileSync(marker, exe + '|3'); } catch (e) {} execFile('ie4uinit.exe', ['-show'], () => {}); }
       res(ok ? 'ok' : 'eroare'); } }));
   });
 }
