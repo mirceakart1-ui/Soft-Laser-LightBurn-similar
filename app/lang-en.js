@@ -504,6 +504,12 @@ const LANG_EN = {
 'fișierul nu conține linii de importat': 'the file has no lines to import',
 'nu am găsit desenul în fișierul .lac': 'drawing not found in the .lac file',
 'fișierul .lac nu este o arhivă validă': 'the .lac file is not a valid archive',
+'Lumină la cadru': 'Frame light',
+'stins': 'off',
+'Lumina laserului la cadru': 'Laser light during frame',
+'Nu ai nimic de trimis la laser': 'Nothing to send to the laser',
+'Imagine mare: timpul îl vezi cu Previzualizare': 'Large image: see the time in Preview',
+'Nu pot simula lucrarea': 'Cannot simulate the job',
 // meniuri și bare
 'Fișier': 'File', 'Editare': 'Edit', 'Unelte': 'Tools', 'Aranjare': 'Arrange', 'Unelte laser': 'Laser tools', 'Vizualizare': 'View', 'Fereastră': 'Window', 'Limbă': 'Language', 'Ajutor': 'Help',
 'Nou': 'New', 'Proiect nou': 'New project', 'Deschide': 'Open', 'Salvează proiectul ca…': 'Save project as…', 'Selectează': 'Select', 'Linii': 'Line', 'Linie': 'Line', 'Text': 'Text', 'Noduri': 'Nodes', 'Foarfecă': 'Scissors', 'Poziționare': 'Position', 'Offset': 'Offset', 'Scade': 'Subtract',

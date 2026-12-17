@@ -394,3 +394,8 @@ body.lowPower #tip .pb i { animation: tipBar 2s linear forwards !important; }
 .mtPosRow { display: flex; align-items: center; gap: 6px; } .mtPosRow input { width: 70px; } .mtPosRow button { flex: 1; }
 
 .lhL { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; } .lhL i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; flex: none; }
+
+.frameLight { display: flex; align-items: center; gap: 6px; } .frameLight .flL { color: var(--muted, #aaa); white-space: nowrap; }
+.frameLight input { flex: 1; accent-color: #e5383b; } .frameLight button { width: 26px; padding: 2px 0; }
+#flVal { min-width: 44px; text-align: right; color: #aaa; font-weight: 600; } #flVal.on { color: #ff7a7a; }
+.mtFl { width: 70px; }

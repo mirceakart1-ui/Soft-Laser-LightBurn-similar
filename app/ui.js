@@ -118,7 +118,7 @@
     toggleSnap: () => { S.snap = !S.snap; $('snapChk').checked = S.snap; LC.save('snap', S.snap); },
     shortcuts: shortcutsDialog, about: () => modal(`<div style="text-align:center"><img src="logo.png" style="width:150px;background:#fff;border-radius:18px;padding:10px"></div><h2 style="text-align:center">BurnCraft Studio ${ui.VERSION}</h2><p>Program de proiectare și control pentru lasere cu GRBL (iKier K1 Pro, Sculpfun iCube și altele).</p><p class="muted">Realizat pentru Palatul Copiilor Timișoara.</p><div class="actions"><button data-close>OK</button></div>`),
   };
-  ui.VERSION = '3.7.6';
+  ui.VERSION = '3.7.7';
   ui.MENUS = MENUS; ui.CMD = CMD; ui.run = c => run(c); ui.closeMenu = () => closeMenu();
   async function pasteSmart() {
     try {
@@ -1033,15 +1033,21 @@
     const c = JSON.parse(JSON.stringify(L)); ['id', 'name', 'color', 'output', 'show'].forEach(k => delete c[k]); userPresets.push(Object.assign({ name }, c)); LC.save('presets', userPresets); renderMatLib(); };
   $('matDel').onclick = () => { const i = matSel - PRESETS.length; if (i < 0) return LC.toast('Se pot șterge doar materialele tale (★)'); userPresets.splice(i, 1); LC.save('presets', userPresets); matSel = -1; renderMatLib(); };
 
+  // lumina laserului la cadru: 0 = stins (doar se mișcă), 1–10 % = fascicul slab, ca să vezi pe material pe unde trece
+  const frameS = () => { const m = S.machine, p = m.frameLight != null ? m.frameLight : (m.fireEnabled ? m.firePower : 0); return p > 0 ? Math.max(1, Math.round(m.sMax * Math.min(10, p) / 100)) : 0; };
+  const sendFrame = pts => { grbl.send('G90'); const s = frameS();
+    if (s) { grbl.send(`G0 X${pts[0][0]} Y${pts[0][1]}`); grbl.send(`M3 S${s}`); pts.slice(1).forEach(q => grbl.send(`G1 X${q[0]} Y${q[1]} F3000`)); grbl.send('M5 S0'); }
+    else pts.forEach(q => grbl.send(`G0 X${q[0]} Y${q[1]}`)); };
+  const showFL = () => { const m = S.machine, v = m.frameLight != null ? m.frameLight : (m.fireEnabled ? Math.round(m.firePower) : 0); $('flRange').value = v; $('flVal').textContent = v ? v + ' %' : 'stins'; $('flVal').classList.toggle('on', v > 0);
+    document.querySelectorAll('.mtFl').forEach(s => s.value = v); };
+  ui.setFrameLight = v => { S.machine.frameLight = Math.max(0, Math.min(10, Math.round(v))); LC.save('machine', S.machine); showFL(); };
   function frame(hull) {
     if (!needConn()) return; const j = jobSetup(); if (!j) return;
     const ox = j.off.offsetX, oy = j.off.offsetY; let pts;
     if (hull) { const all = []; j.project.objects.forEach(o => { if (o.type === 'vector') o.paths.forEach(p => p.pts.forEach(q => all.push(q))); else { const b = GCode.imageBBox(o); all.push([b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]); } }); pts = convexHull(all); }
     else { const b = LC.unionBBox(j.project.objects); pts = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]]; }
     pts = pts.map(p => [r3(p[0] + ox), r3(p[1] + oy)]); pts.push(pts[0]);
-    grbl.send('G90');
-    if (S.machine.fireEnabled && S.machine.firePower > 0) { grbl.send(`G0 X${pts[0][0]} Y${pts[0][1]}`); grbl.send(`M3 S${Math.round(S.machine.sMax * S.machine.firePower / 100)}`); pts.slice(1).forEach(p => grbl.send(`G1 X${p[0]} Y${p[1]} F3000`)); grbl.send('M5 S0'); }
-    else pts.forEach(p => grbl.send(`G0 X${p[0]} Y${p[1]}`));
+    sendFrame(pts);
   }
   function convexHull(P) { P = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]); const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); const lo = [], up = [];
     for (const p of P) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
@@ -1070,6 +1076,7 @@
   }
   function pause() { if (!needConn()) return; grbl.status.state === 'Hold' ? grbl.resume() : grbl.pause(); }
   function stop() { if (!grbl.connected) return; grbl.stop(); log('STOP', 'err'); }
+  $('flRange').oninput = () => ui.setFrameLight(+$('flRange').value); $('flMinus').onclick = () => ui.setFrameLight(+$('flRange').value - 1); $('flPlus').onclick = () => ui.setFrameLight(+$('flRange').value + 1); showFL();
   $('btnStart').onclick = () => start(); $('btnPause').onclick = pause; $('btnStop').onclick = stop;
   $('btnFrame').onclick = () => frame(false); $('btnFrameHull').onclick = () => frame(true);
   $('btnHome').onclick = $('btnJogHome').onclick = () => needConn() && grbl.send('$H');
@@ -1174,7 +1181,7 @@
       <div class="mtPos"><div class="mtPosHead"><b>Poziție pe masă</b><span class="small muted">trage testul pe hartă sau alege mai jos</span></div>
         <canvas id="mtBed" width="380" height="200"></canvas>
         <div class="mtPosRow"><label>X</label><input type="number" id="mtPx" step="1"><label>Y</label><input type="number" id="mtPy" step="1"><span class="small muted">mm (colțul stânga-jos)</span></div>
-        <div class="mtPosRow"><button id="mtPosTL">Sus-stânga</button><button id="mtPosC">Centru</button><button id="mtPosL">La laser</button><button id="mtFrame" class="accent">⛶ Cadru</button></div></div></div>
+        <div class="mtPosRow"><button id="mtPosTL">Sus-stânga</button><button id="mtPosC">Centru</button><button id="mtPosL">La laser</button><select class="mtFl" title="Lumina laserului la cadru">${[0,1,2,3,4,5,6,7,8,9,10].map(v => `<option value="${v}">${v ? v + ' %' : 'stins'}</option>`).join('')}</select><button id="mtFrame" class="accent">⛶ Cadru</button></div></div></div>
       <div class="mtPrevBox"><div class="mtPrevHead"><span>Cum va arăta pe</span><select id="mtMat"><option value="lemn">Lemn deschis</option><option value="placaj">Placaj</option><option value="mdf">MDF</option><option value="carton">Carton</option><option value="piele">Piele</option><option value="acril">Acril negru</option><option value="ardezie">Ardezie</option></select></div>
         <div id="mtSug" class="mtSug"></div>
         <canvas id="mtCv" width="400" height="400"></canvas><div id="mtHover" class="small muted">Ține mouse-ul pe un pătrat ca să vezi puterea și viteza</div></div></div>
@@ -1274,9 +1281,9 @@
       // cadru: laserul parcurge conturul testului (cu fasciculul slab dacă e activat în Setări dispozitiv), fără să închidă fereastra
       $('mtFrame').onclick = () => { if (!needConn()) return; if (grbl.job) return LC.toast('O lucrare rulează deja');
         const x0 = r3(pos.x), y0 = r3(pos.y), x1 = r3(pos.x + lastSize[0]), y1 = r3(pos.y + lastSize[1]), pts = [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
-        grbl.send('G90'); if (S.machine.fireEnabled && S.machine.firePower > 0) { grbl.send(`G0 X${x0} Y${y0}`); grbl.send(`M3 S${Math.round(S.machine.sMax * S.machine.firePower / 100)}`); pts.slice(1).forEach(q => grbl.send(`G1 X${q[0]} Y${q[1]} F3000`)); grbl.send('M5 S0'); }
-        else pts.forEach(q => grbl.send(`G0 X${q[0]} Y${q[1]}`));
+        sendFrame(pts);
         LC.toast(`Cadru test: ${r3(lastSize[0])} × ${r3(lastSize[1])} mm de la X${x0} Y${y0}`); };
+      document.querySelector('.mtFl').value = $('flRange').value; document.querySelector('.mtFl').onchange = e => ui.setFrameLight(+e.target.value);
       const upd = () => { gen(); drawPrev(); showSug(); drawBed(); };
       upd(); $('modalBox').querySelectorAll('input,select').forEach(i => { if (i.id === 'mtPx' || i.id === 'mtPy') return; i.onchange = upd; if (i.type === 'number') i.oninput = upd; });
       $('mtPrev').onclick = () => { const g = gen(); S.preview = { moves: g.moves, pitch: num('mtInt') || 0.1, lines: g.lines, external: true, time: g.time }; S.simPos = 1; $('simSlider').value = 1000; $('simInfo').textContent = 'Test de material · ' + GCode.fmtTime(g.time); $('previewBar').classList.remove('hidden'); close(); LC.draw(); };
@@ -1429,7 +1436,7 @@
     if (!TIPDEMOS[key]) card.querySelector('.cv').remove();
     card.classList.remove('hidden'); place(el, card, sideOf(el));
     const cvs = card.querySelector('canvas') || document.createElement('canvas'), c2 = cvs.getContext('2d'), demo = TIPDEMOS[key]; let t0 = performance.now(), tAcc = 0;
-    let lastF = 0; const loop = now => { anim = requestAnimationFrame(loop); if (now - lastF < (S.lowPower ? 80 : 33)) return; lastF = now; if (!paused) tAcc += now - t0; t0 = now; const t = (tAcc % 4200) / 4200; c2.setTransform(1, 0, 0, 1, 0, 0); if (demo) demo(c2, t, 300, 190); };
+    let lastF = 0; const loop = now => { anim = requestAnimationFrame(loop); if (now - lastF < (S.lowPower ? 80 : 33)) return; lastF = now; if (!paused) tAcc += now - t0; t0 = now; const per = (demo && demo.period) || 4200, t = (tAcc % per) / per; c2.setTransform(1, 0, 0, 1, 0, 0); if (demo) demo(c2, t, 300, 190); };
     cancelAnimationFrame(anim); anim = requestAnimationFrame(loop);
     card.querySelector('.cx').onclick = closeCard;
     if (card.querySelector('.cp')) card.querySelector('.cp').onclick = e => { paused = !paused; e.currentTarget.textContent = paused ? '▶' : '❚❚'; };

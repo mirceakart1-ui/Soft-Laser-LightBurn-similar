@@ -35,8 +35,56 @@
     for (let i = 1; i < P.length; i++) { const s = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); if (d <= s) { const k = s ? d / s : 0; return { p: [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * k, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * k], n: i }; } d -= s; } return { p: P[P.length - 1], n: P.length }; };
   const star = Array.from({ length: 11 }, (_, i) => { const a = -Math.PI / 2 + i / 10 * 6.283, r = i % 2 ? 22 : 50; return [150 + r * Math.cos(a), 95 + r * Math.sin(a)]; });
   const burnPath = (c, P, f, col = '#3a2410', w = 2.5) => { const a = along(P, f); c.strokeStyle = col; c.lineWidth = w; c.beginPath(); P.slice(0, a.n).forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); c.lineTo(a.p[0], a.p[1]); c.stroke(); return a.p; };
+
+  // ---- Start: simularea proiectului real din planșă, cu timpul estimat (în locul animației demonstrative) ----
+  let SIM = null;
+  function buildSim(W, H) {
+    const S = LC.S, objs = ($('cutSel').checked && S.sel.length ? LC.selObjs() : S.objects).filter(o => { const L = S.layers[o.layer]; return L && L.output !== false; });
+    const key = objs.length + ':' + S.undo.length + ':' + (S.redo ? S.redo.length : 0) + ':' + $('cutSel').checked;
+    if (SIM && SIM.key === key) return SIM;
+    SIM = { key, empty: !objs.length };
+    if (!objs.length) return SIM;
+    const imgArea = objs.filter(o => o.type === 'image').reduce((a, o) => a + o.w * o.h, 0);
+    if (imgArea > 40000) { SIM.big = true; return SIM; }
+    let g; try { g = GCode.generate({ machine: S.machine, layers: LC.usedLayers(), objects: objs, images: S.images, optimize: S.optimize }); } catch (e) { SIM.err = true; return SIM; }
+    const mv = g.moves; let b = [1e9, 1e9, -1e9, -1e9];
+    mv.forEach(m => { if (m[4] > 0) { b[0] = Math.min(b[0], m[0], m[2]); b[1] = Math.min(b[1], m[1], m[3]); b[2] = Math.max(b[2], m[0], m[2]); b[3] = Math.max(b[3], m[1], m[3]); } });
+    if (b[0] > b[2]) { SIM.empty = true; return SIM; }
+    const pad = 14, top = 40, sc = Math.min((W - 2 * pad) / Math.max(1, b[2] - b[0]), (H - top - pad - 6) / Math.max(1, b[3] - b[1])),
+      ox = W / 2 - (b[0] + b[2]) / 2 * sc, oy = top + (H - top - 6) / 2 + (b[1] + b[3]) / 2 * sc;
+    const n = mv.length, seg = new Float32Array(n * 4), pw = new Float32Array(n), cum = new Float64Array(n + 1);
+    for (let i = 0; i < n; i++) { const m = mv[i]; seg[i * 4] = ox + m[0] * sc; seg[i * 4 + 1] = oy - m[1] * sc; seg[i * 4 + 2] = ox + m[2] * sc; seg[i * 4 + 3] = oy - m[3] * sc; pw[i] = m[4];
+      const d = Math.hypot(m[2] - m[0], m[3] - m[1]); cum[i + 1] = cum[i] + (m[4] < 0 ? d * 0.15 : d); }
+    // conturul complet, slab, ca fundal; arsura se desenează pe un strat separat, treptat
+    const base = document.createElement('canvas'); base.width = W; base.height = H; const bc = base.getContext('2d');
+    wood(bc, W, H); bc.strokeStyle = 'rgba(70,45,20,.28)'; bc.lineWidth = 1; bc.beginPath();
+    for (let i = 0; i < n; i++) if (pw[i] > 0) { bc.moveTo(seg[i * 4], seg[i * 4 + 1]); bc.lineTo(seg[i * 4 + 2], seg[i * 4 + 3]); } bc.stroke();
+    const burn = document.createElement('canvas'); burn.width = W; burn.height = H;
+    Object.assign(SIM, { seg, pw, cum, n, base, burn, bctx: burn.getContext('2d'), done: 0, lastT: 0, time: g.time, size: [b[2] - b[0], b[3] - b[1]], count: objs.length });
+    return SIM;
+  }
+  const simText = (c, W, txt, sub) => { c.fillStyle = 'rgba(20,20,20,.8)'; c.fillRect(0, 0, W, 36); c.fillStyle = '#fff'; c.font = '600 12.5px Segoe UI, Arial'; c.fillText(txt, 8, 15); if (sub) { c.fillStyle = '#9be8a4'; c.font = '11.5px Segoe UI, Arial'; c.fillText(sub, 8, 30); } };
+  D.btnStart = function (c, t, W, H) {
+    const s = buildSim(W, H);
+    if (s.empty || s.big || s.err) { wood(c, W, H); c.fillStyle = 'rgba(0,0,0,.6)'; c.font = '13px Segoe UI, Arial'; c.textAlign = 'center';
+      c.fillText(s.empty ? 'Nu ai nimic de trimis la laser' : s.big ? 'Imagine mare: timpul îl vezi cu Previzualizare' : 'Nu pot simula lucrarea', W / 2, H / 2); c.textAlign = 'left'; return; }
+    const f = Math.min(1, t / .92), goal = f * s.cum[s.n];
+    if (t < s.lastT) { s.bctx.clearRect(0, 0, W, H); s.done = 0; } s.lastT = t;
+    let lo = s.done, hi = s.n; while (lo < hi) { const mid = (lo + hi) >> 1; if (s.cum[mid + 1] <= goal) lo = mid + 1; else hi = mid; }
+    const bc = s.bctx; bc.strokeStyle = '#3a2410'; bc.lineWidth = 1.6; bc.lineCap = 'round'; bc.beginPath();
+    for (let i = s.done; i < lo; i++) if (s.pw[i] > 0) { bc.moveTo(s.seg[i * 4], s.seg[i * 4 + 1]); bc.lineTo(s.seg[i * 4 + 2], s.seg[i * 4 + 3]); } bc.stroke(); s.done = lo;
+    c.drawImage(s.base, 0, 0); c.drawImage(s.burn, 0, 0);
+    // poziția capului pe mutarea curentă
+    let hx, hy, on = false; if (lo < s.n) { const k = (goal - s.cum[lo]) / Math.max(1e-9, s.cum[lo + 1] - s.cum[lo]), i = lo * 4; hx = s.seg[i] + (s.seg[i + 2] - s.seg[i]) * k; hy = s.seg[i + 1] + (s.seg[i + 3] - s.seg[i + 1]) * k; on = s.pw[lo] > 0; }
+    else { hx = s.seg[(s.n - 1) * 4 + 2]; hy = s.seg[(s.n - 1) * 4 + 3]; }
+    if (on) { c.fillStyle = 'rgba(255,170,60,.45)'; c.beginPath(); c.arc(hx, hy, 6, 0, 7); c.fill(); }
+    c.fillStyle = on ? '#2d7ff9' : '#e5383b'; c.beginPath(); c.arc(hx, hy, 3, 0, 7); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 1; c.stroke();
+    const fmt = v => (Math.round(v * 10) / 10).toString().replace('.', ',');
+    simText(c, W, `⏱ ${GCode.fmtTime(s.time * f)} din ${GCode.fmtTime(s.time)}`, `timp estimat · ${s.count} ${s.count === 1 ? 'formă' : 'forme'} · ${fmt(s.size[0])}×${fmt(s.size[1])} mm`);
+    c.fillStyle = 'rgba(20,20,20,.5)'; c.fillRect(0, H - 4, W, 4); c.fillStyle = '#6ee07a'; c.fillRect(0, H - 4, W * f, 4);
+  };
+  D.btnStart.period = 9000;
   Object.assign(D, {
-    btnStart(c, t, W, H) { wood(c, W, H); const f = Math.min(1, t / .9); const p = burnPath(c, star, f); head(c, p[0], p[1], f < 1); },
     btnPause(c, t, W, H) { wood(c, W, H); const f = t < .35 ? t / .35 * .5 : t < .7 ? .5 : .5 + (t - .7) / .3 * .5; const p = burnPath(c, star, f); head(c, p[0], p[1], !(t >= .35 && t < .7));
       if (t >= .35 && t < .7) { c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(250, 12, 8, 26); c.fillRect(264, 12, 8, 26); } },
     btnStop(c, t, W, H) { wood(c, W, H); const f = Math.min(t, .45) / .45 * .45; const p = burnPath(c, star, f); head(c, p[0], p[1], t < .45);
