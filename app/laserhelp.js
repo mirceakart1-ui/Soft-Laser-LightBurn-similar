@@ -39,7 +39,7 @@
   // ---- Start: simularea proiectului real din planșă, cu timpul estimat (în locul animației demonstrative) ----
   let SIM = null;
   function buildSim(W, H) {
-    const S = LC.S, objs = ($('cutSel').checked && S.sel.length ? LC.selObjs() : S.objects).filter(o => { const L = S.layers[o.layer]; return L && L.output !== false; });
+    const S = LC.S, objs = ($('cutSel').checked && S.sel.length ? LC.selObjs() : S.objects).filter(o => { const L = LC.layer(o.layer); return L.output !== false; });
     const key = objs.length + ':' + S.undo.length + ':' + (S.redo ? S.redo.length : 0) + ':' + $('cutSel').checked;
     if (SIM && SIM.key === key) return SIM;
     SIM = { key, empty: !objs.length };

@@ -887,15 +887,18 @@ const LC = window.LC = {};
   };
   LC.breakApart = () => { const s = needSel(); if (!s) return; LC.pushUndo(); const ids = [];
     s.filter(o => o.type === 'vector').forEach(o => {
-      // contururile cu găuri rămân împreună: fiecare contur exterior + găurile din el
+      // la linie (tăiere / contur) fiecare traseu devine obiect separat, ca să poți lua doar liniile din interior;
+      // la umplere, contururile cu găuri rămân împreună (altfel gaura s-ar grava plin)
+      const L = S.layers[o.layer] || defaultLayer(o.layer);
+      if (!(L && L.mode === 'fill')) { S.objects = S.objects.filter(x => x !== o); o.paths.forEach(p => ids.push(LC.addObj({ type: 'vector', layer: o.layer, paths: [p] }, false).id)); return; }
       const closed = o.paths.filter(p => p.closed), open = o.paths.filter(p => !p.closed);
       const outers = closed.filter(p => !closed.some(q => q !== p && Geo.pointInPoly(p.pts[0], q.pts) && Math.abs(Geo.polyArea(q.pts)) > Math.abs(Geo.polyArea(p.pts))) );
       const parts = outers.map(p => [p]);
-      closed.filter(p => !outers.includes(p)).forEach(h => { const host = parts.find(pp => Geo.pointInPoly(h.pts[0], pp[0].pts)); if (host) host.push(h); else parts.push([h]); });
+      closed.filter(p => !outers.includes(p)).forEach(h => { const host = parts.filter(pp => Geo.pointInPoly(h.pts[0], pp[0].pts)).sort((a, b) => Math.abs(Geo.polyArea(a[0].pts)) - Math.abs(Geo.polyArea(b[0].pts)))[0]; if (host) host.push(h); else parts.push([h]); });
       open.forEach(p => parts.push([p]));
       S.objects = S.objects.filter(x => x !== o);
       parts.forEach(pp => ids.push(LC.addObj({ type: 'vector', layer: o.layer, paths: pp }, false).id)); });
-    S.sel = ids; LC.refresh(); };
+    S.sel = ids; LC.refresh(); if (ids.length > 1) LC.toast(`Separat în ${ids.length} obiecte – dă clic în gol, apoi clic pe linia dorită (Shift+clic pentru mai multe)`, 5000); };
   LC.combine = () => { const s = needSel(2); if (!s) return; const vec = s.filter(o => o.type === 'vector'); LC.pushUndo(); const paths = vec.flatMap(o => o.paths);
     S.objects = S.objects.filter(o => !vec.includes(o)); LC.addObj({ type: 'vector', layer: vec[0].layer, paths }); LC.refresh(); };
   LC.closePaths = (tol = 0.5) => { const s = needSel(); if (!s) return; LC.pushUndo(); let n = 0;
