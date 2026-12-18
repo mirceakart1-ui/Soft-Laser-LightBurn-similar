@@ -135,7 +135,7 @@
     if (!e) t = '<br>⏱ Estimarea se calculează…';
     else if (e.big) t = '<br>⏱ Pentru imagini mari, timpul îl vezi cu <b>Previzualizare</b>.';
     else { const end = new Date(Date.now() + e.time * 1000); t = `<br>⏱ Timp estimat: <b>${GCode.fmtTime(e.time)}</b> · gata pe la <b>${String(end.getHours()).padStart(2, '0')}:${String(end.getMinutes()).padStart(2, '0')}</b>`; }
-    const L = LC.usedLayers().filter(x => x.output !== false); if (L.length) t += '<br>' + L.slice(0, 5).map(x => `<span class="lhL"><i style="background:${x.color}"></i>${x.name}: ${x.mode === 'fill' ? 'umplere' : x.mode === 'image' ? 'imagine' : 'linie'} · ${x.speed} mm/min · ${x.power}%${x.passes > 1 ? ' · ' + x.passes + '×' : ''}</span>`).join('<br>') + (L.length > 5 ? `<br>… încă ${L.length - 5} ${L.length - 5 === 1 ? 'strat' : 'straturi'}` : '');
+    const L = LC.usedLayers().filter(x => x.output !== false); if (L.length) t += '<br>' + L.slice(0, 5).map(x => `<span class="lhL"><i style="background:${x.color}"></i>${x.name}: ${x.mode === 'fill' ? 'umplere' : x.mode === 'image' ? 'imagine' : 'linie'} · ${LC.numFmt ? (LC.numFmt.grp(x.speed) || x.speed) : x.speed} mm/min · ${x.power}%${x.passes > 1 ? ' · ' + x.passes + '×' : ''}</span>`).join('<br>') + (L.length > 5 ? `<br>… încă ${L.length - 5} ${L.length - 5 === 1 ? 'strat' : 'straturi'}` : '');
     return t; }
   function what(key) {
     const con = LC.grbl && LC.grbl.connected, j = jobInfo();

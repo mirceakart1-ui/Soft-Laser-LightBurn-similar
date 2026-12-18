@@ -118,7 +118,7 @@
     toggleSnap: () => { S.snap = !S.snap; $('snapChk').checked = S.snap; LC.save('snap', S.snap); },
     shortcuts: shortcutsDialog, about: () => modal(`<div style="text-align:center"><img src="logo.png" style="width:150px;background:#fff;border-radius:18px;padding:10px"></div><h2 style="text-align:center">BurnCraft Studio ${ui.VERSION}</h2><p>Program de proiectare și control pentru lasere cu GRBL (iKier K1 Pro, Sculpfun iCube și altele).</p><p class="muted">Realizat pentru Palatul Copiilor Timișoara.</p><div class="actions"><button data-close>OK</button></div>`),
   };
-  ui.VERSION = '3.7.9';
+  ui.VERSION = '3.8.0';
   ui.MENUS = MENUS; ui.CMD = CMD; ui.run = c => run(c); ui.closeMenu = () => closeMenu();
   async function pasteSmart() {
     try {
@@ -298,7 +298,7 @@
     const cb = (L, f) => `<input type="checkbox" data-f="${f}" ${L[f] !== false && L[f] ? 'checked' : ''}>`;
     $('layerTable').innerHTML = `<table><tr><th>#</th><th>Strat</th><th>Mod</th><th>Viteză / Putere</th><th>La laser</th><th>Arată</th><th>Aer</th></tr>` +
       used.map(L => `<tr data-id="${L.id}" class="${L.id === S.selLayer ? 'sel' : ''}"><td><span class="sw" style="background:${L.color}">${L.id >= 30 ? 'T' + (L.id - 29) : String(L.id).padStart(2, '0')}</span></td><td>${esc(L.name)}</td><td><select class="modeSel" data-id="${L.id}">${Object.entries(LC.MODE_RO).map(([k, v]) => `<option value="${k}" ${L.mode === k ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
-        <td class="sp">${L.speed}<span class="un"> mm/m</span> <span class="sl">/</span> ${L.power}<span class="un"> %</span>${L.passes > 1 ? ' <span class="un">×</span>' + L.passes : ''}</td><td>${cb(L, 'output')}</td><td><input type="checkbox" data-f="show" ${L.show !== false ? 'checked' : ''}></td><td>${cb(L, 'air')}</td></tr>`).join('') + '</table>';
+        <td class="sp">${LC.numFmt ? (LC.numFmt.grp(L.speed) || L.speed) : L.speed}<span class="un"> mm/m</span> <span class="sl">/</span> ${L.power}<span class="un"> %</span>${L.passes > 1 ? ' <span class="un">×</span>' + L.passes : ''}</td><td>${cb(L, 'output')}</td><td><input type="checkbox" data-f="show" ${L.show !== false ? 'checked' : ''}></td><td>${cb(L, 'air')}</td></tr>`).join('') + '</table>';
     $('layerTable').querySelectorAll('tr[data-id]').forEach(tr => {
       const id = +tr.dataset.id;
       tr.onclick = e => { if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return; S.selLayer = id; S.curLayer = id; renderLayers(); renderPalette(); };
